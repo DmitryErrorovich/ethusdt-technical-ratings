@@ -3,6 +3,12 @@
 const http=require('node:http');
 const fs=require('node:fs');
 const {execFile}=require('node:child_process');
+const option=process.argv[2];
+if(process.argv.length>3 || (option && !['--telegram','--setup'].includes(option))){
+  console.error('Запуск · node start.cjs [--telegram | --setup]');
+  process.exit(1);
+}
+let worker=null;
 const url='http://127.0.0.1:8765';
 const page=fs.readFileSync(__dirname+'/ETHUSDT.html');
 const server=http.createServer(async(req,res)=>{
@@ -13,6 +19,11 @@ const server=http.createServer(async(req,res)=>{
   try {
     const {pathname,searchParams:q}=new URL(req.url,url);
     if(pathname==='/')return res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','X-Frame-Options':'DENY'}).end(page);
+    if(pathname==='/monitor'){
+      if(req.headers['sec-fetch-site']==='cross-site')return reject(403);
+      res.writeHead(200,{'Content-Type':'application/json','X-Content-Type-Options':'nosniff'});
+      return res.end(JSON.stringify(worker?worker.snapshot():null));
+    }
     if(!['/api/v3/klines','/api/v3/time','/api/v3/exchangeInfo'].includes(pathname))return reject(404);
     if(req.headers['sec-fetch-site']==='cross-site')return reject(403);
     const args=new URLSearchParams();
@@ -31,7 +42,27 @@ const server=http.createServer(async(req,res)=>{
   }catch{reject(502)}
 });
 server.on('error',e=>{console.error('Не удалось запустить локальный сервер.',e.message);process.exitCode=1});
-server.listen(8765,'127.0.0.1',()=>{
+// Binding first also prevents a second monitor using the same state directory.
+server.listen(8765,'127.0.0.1',async()=>{
+  if(option){
+    try{
+      const {store,setup,client,groups}=require('./telegram.cjs');
+      const db=store();
+      const config=await setup(db,option==='--setup');
+      const tg=client(config.token);
+      await tg('getMe');
+      worker=require('./monitor.cjs').monitor({db,config,tg});
+      console.log('Telegram · '+groups[config.group]+' · 15 мин / 1 ч / 4 ч');
+      async function poll(){
+        try {setTimeout(poll,await worker.cycle())}
+        catch(e){console.error('Монитор остановлен.',e.message);process.exit(1)}
+      }
+      poll();
+    }catch(e){
+      console.error('Telegram не запущен.',e.message);
+      process.exit(1);
+    }
+  }
   console.log('Открой '+url+' в браузере. Для остановки нажми Ctrl+C.');
   if(process.platform==='darwin')execFile('open',[url],()=>{});
   if(process.platform==='win32')execFile('explorer.exe',[url],()=>{});

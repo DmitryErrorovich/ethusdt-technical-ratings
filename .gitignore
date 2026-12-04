@@ -1,0 +1,6 @@
+.env
+.env.*
+telegram.json*
+history-*.json*
+.ethusdt-technical-ratings/
+.DS_Store

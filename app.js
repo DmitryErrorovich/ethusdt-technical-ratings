@@ -48,6 +48,50 @@ function setSeries(k,ds){
   series[k]=ds;
   model[k]=TR.analyze(ds,group,tick);
 }
+let monitorGroup=null, tgLabel='', tgColor='flat';
+function badge(){
+  const text=$('telegram');
+  text.textContent='Telegram · '+(tgLabel||'настроить');
+  text.className=tgColor;
+  if(monitorGroup&&monitorGroup!==group) {
+    text.textContent+=' · другая группа';
+    text.className='exit';
+  }
+}
+$('telegram').onclick=()=>{
+  $('tgGuide').open=true;
+  $('tgGuide').scrollIntoView({block:'center'});
+};
+// While monitoring, render exactly the server's history, not a separately
+// seeded sample. The editable chart filter never reconfigures the bot.
+async function shared(force){
+  const res=await fetch('/monitor',{cache:'no-store',signal:AbortSignal.timeout(8000)});
+  if(!res.ok&&res.status!==404)throw Error('Нет ответа от монитора.');
+  const m=res.ok?await res.json():null;
+  monitorGroup=m?.group||null;
+  if(!m){tgLabel='выключен';tgColor='flat';return false}
+  if(m.tick)tick=m.tick;
+  errors=m.errors;
+  let ready=0;
+  for(const k of keys){
+    const ds=m.series[k],prev=series[k];
+    if(!ds||errors[k])continue;
+    if(Date.now()-ds.received>75000){
+      errors[k]='Монитор давно не обновлял котировки.';continue;
+    }
+    if(force||prev?.cached||ds.received!==prev?.received){
+      setSeries(k,ds);
+      if(force||!prev||prev.cached||ds.b.at(-1).t!==prev.b.at(-1).t)save(k,ds);
+    }
+    ready++;
+  }
+  if(ready)lastUpdate=Date.now();
+  const name={All:'все',MAs:'средние',Oscillators:'осцилляторы'}[monitorGroup];
+  tgColor=m.sendError||Object.keys(errors).length?'exit':ready===3?'buy':'flat';
+  tgLabel=m.sendError?'ошибка доставки':ready+' из 3 · '+name;
+  $('telegram').title=m.sendError||'Активные интервалы и группа индикаторов бота';
+  return true;
+}
 async function refresh(force=false){
   clearTimeout(timer);
   if(loading)return;
@@ -56,6 +100,7 @@ async function refresh(force=false){
   loading=true;
   $('refresh').disabled=true;
   try{
+    if(local&&await shared(force))return;
     if(!meta){
       const data=await query('exchangeInfo',{symbol:'ETHUSDT'});
       const value=+data.symbols?.find(s=>s.symbol==='ETHUSDT')?.filters.find(f=>f.filterType==='PRICE_FILTER')?.tickSize;
@@ -75,16 +120,20 @@ async function refresh(force=false){
         render();
       }catch(e){errors[k]=e.message;}
     }));
-  }catch(e){for(const k of keys)errors[k]=e.message;}
+  }catch(e){
+    for(const k of keys)errors[k]=e.message;
+    if(local){tgLabel='нет связи';tgColor='exit'}
+  }
   finally{
     loading=false;
     lastPoll=Date.now();
     $('refresh').disabled=false;
     render();
-    if(!document.hidden)timer=setTimeout(refresh,Object.keys(errors).length?60000:15000);
+    if(!document.hidden)timer=setTimeout(refresh,monitorGroup?5000:Object.keys(errors).length?60000:15000);
   }
 }
 function status(){
+  badge();
   const ds=series[tf],conn=$('connection'),failed=keys.filter(k=>errors[k]);
   const current=!!ds && !errors[tf] && lastUpdate && Date.now()-lastUpdate<45000 && !ds.cached;
   conn.className='conn '+(current?'buy':ds||failed.length?'exit':'flat');

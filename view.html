@@ -27,6 +27,7 @@ button:hover,select:hover{border-color:#63748d}
 button:disabled{opacity:.5;cursor:wait}
 :focus-visible{outline:2px solid var(--sel);outline-offset:2px}
 small b{font-weight:550}
+.actions{flex-wrap:wrap;gap:8px}#telegram{padding:6px 10px;font-size:12px}
 .conn{font-size:13px;color:var(--dim)}
 .conn:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:8px;background:currentColor}
 #refresh{font-size:19px;line-height:1}
@@ -84,7 +85,7 @@ details{margin-top:16px;line-height:1.65}summary{cursor:pointer;width:fit-conten
     <div><h1>ETH <span>/ USDT</span></h1><small>Binance Spot</small></div>
     <span id="price">—</span><span id="change" title="Изменение относительно закрытия 24 часа назад, с точностью до 15 минут"></span>
   </div>
-  <div class="actions"><span id="connection" class="conn" role="status">Подключение…</span>
+  <div class="actions"><button id="telegram">Telegram · настроить</button><span id="connection" class="conn" role="status">Подключение…</span>
     <button id="refresh" title="Обновить котировки" aria-label="Обновить">↻</button></div>
 </header>
 <div id="error" hidden role="alert"></div>
@@ -102,6 +103,11 @@ details{margin-top:16px;line-height:1.65}summary{cursor:pointer;width:fit-conten
 <div class="foot"><div id="status"></div><small id="event"></small></div>
 </section>
 <div class="caption" id="note"></div>
+<details id="tgGuide"><summary>Оповещения в Telegram</summary>
+<p>Монитор запускается отдельно от HTML. Создай личного бота командой <code>/newbot</code> у <a href="https://t.me/BotFather" target="_blank" rel="noreferrer">@BotFather</a>. В папке <a href="https://github.com/DmitryErrorovich/ethusdt-technical-ratings" target="_blank" rel="noreferrer">проекта</a> запусти <code>node start.cjs --telegram</code> (Node.js 20+). Введи токен только в скрытый запрос в терминале, выбери группу, открой выданную ссылку и нажми Start. Подтверди свой чат. Бот отправит пробное сообщение.</p>
+<p>Пока компьютер включён, не спит и команда работает, бот сообщает о новых входах и разворотах на 15 мин, 1 ч и 4 ч. Следить за вкладкой не обязательно. Переключение группы на графике не меняет группу бота. Для перенастройки останови сервер сочетанием Ctrl+C и запусти <code>node start.cjs --setup</code>.</p>
+<p>Статус монитора виден только на <a href="http://127.0.0.1:8765" target="_blank" rel="noreferrer">странице локального сервера</a>. «3 из 3» означает свежие данные на всех интервалах. При ошибках смотри терминал. История при первом запуске и сигналы старше 15 минут не рассылаются.</p>
+</details>
 <details><summary>Как читать график</summary>
 <p>Нажми на карточку интервала. Число и подпись показывают рейтинг последней закрытой свечи, время справа — момент её закрытия. Время на графике соответствует открытию свечи. Часовой пояс берётся из настроек компьютера. Цена сверху обновляется примерно раз в 15 секунд, пока вкладка активна. Изменение за сутки приблизительное.</p>
 <p>Каждый интервал рассчитывается независимо. В режиме «Все индикаторы» группы имеют равный вес. Вход в лонг возможен при рейтинге строго выше +0,5, в шорт — строго ниже −0,5. Порог ±0,1 меняет только подпись. Такие же сигналы при уже открытой позиции в том же направлении не создают новую сделку. Ослабление рейтинга само по себе позицию не закрывает.</p>

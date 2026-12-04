@@ -1,0 +1,10 @@
+{
+  "name": "ethusdt-technical-ratings",
+  "private": true,
+  "scripts": {
+    "build": "node build.cjs --web",
+    "test": "node --test test.cjs alerts.test.cjs cloud.test.cjs"
+  },
+  "engines": { "node": ">=20" },
+  "dependencies": { "@vercel/queue": "0.11.0" }
+}

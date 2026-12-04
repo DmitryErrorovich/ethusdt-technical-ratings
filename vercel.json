@@ -1,7 +1,17 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
-  "buildCommand": "node build.cjs --web",
+  "buildCommand": "npm test && node build.cjs --web",
   "outputDirectory": "dist",
+  "regions": ["fra1"],
+  "functions": {
+    "api/pulse.js": {
+      "maxDuration": 120,
+      "experimentalTriggers": [{ "type": "queue/v2beta", "topic": "eth-watch" }]
+    }
+  },
+  "schedules": {
+    "eth-candles": {"schedule": "*/30 * * * *", "topic": "eth-watch"}
+  },
   "rewrites": [{ "source": "/ETHUSDT.html", "destination": "/" }]
 }

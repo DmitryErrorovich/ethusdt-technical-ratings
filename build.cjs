@@ -5,5 +5,16 @@ fs.writeFileSync(__dirname+'/ETHUSDT.html',html);
 if(process.argv.includes('--web')){
   const out=__dirname+'/dist';
   fs.mkdirSync(out,{recursive:true});
-  fs.writeFileSync(out+'/index.html',html);
+  const cfg=require('./cloud.cjs').settings(process.env);
+  // Only a whitelisted group or the disabled flag reaches the browser.
+  const mode=cfg?.group||'off';
+  const web=html.replace('<html lang="ru">','<html lang="ru" data-cloud="'+mode+'">');
+  fs.writeFileSync(out+'/index.html',web);
+  fs.writeFileSync(__dirname+'/cloud-build.json',JSON.stringify({built:Date.now()}));
+  if(process.env.VERCEL==='1'){
+    import('@vercel/queue').then(({QueueClient})=>{
+      const q=new QueueClient({region:'fra1'});
+      if(!q.send||!q.handleNodeCallback)throw Error('Incompatible queue SDK');
+    }).catch(()=>{console.error('Check @vercel/queue installation');process.exitCode=1});
+  }
 }

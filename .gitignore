@@ -7,3 +7,4 @@ history-*.json*
 dist/
 node_modules/
 .vercel/
+cloud-build.json

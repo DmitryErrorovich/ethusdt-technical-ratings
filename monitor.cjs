@@ -6,11 +6,11 @@ const labels={'15m':'15 мин','1h':'1 час','4h':'4 часа'};
 const keys=Object.keys(labels);
 const maxDelay=15*60*1000;
 const price=x=>x.toLocaleString('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:4});
-const stamp=t=>new Date(t).toLocaleString('ru-RU',{timeZoneName:'short'});
+const stamp=(t,timeZone)=>new Date(t).toLocaleString('ru-RU',{timeZone,timeZoneName:'short'});
 
 // A chart triangle is a fill at the next open, derived solely from a closed bar.
 // Never use intrabar exits or current (unconfirmed) ratings to decide on a send.
-function entry(tf,m,previous,group,tick) {
+function entry(tf,m,previous,group,tick,timeZone) {
   const i=m.b.length-1, t=m.b[i].t, d=m.rows[i].entry;
   if(previous==null||previous>=t||!d||m.updated-t>=maxDelay||!m.live)return null;
   const score=m.scores[i-1][group], open=m.b[i].o;
@@ -20,7 +20,7 @@ function entry(tf,m,previous,group,tick) {
   const rating=(score>=0?'+':'')+score.toFixed(3).replace('.',',');
   const text=[side+' · ETHUSDT · '+labels[tf],
     (reversal?'Разворот':'Вход')+' в симуляции · Binance Spot',
-    stamp(t),
+    stamp(t,timeZone),
     'Рейтинг на закрытии '+rating+' · '+groups[group],
     'Цена открытия '+price(open)+' USDT',
     'Начальный стоп '+price(stop)+' USDT'].join('\n');
@@ -124,4 +124,4 @@ function monitor({db,config,tg,query=binance,log=console.log,clock=Date.now}) {
   }
   return {cycle,snapshot};
 }
-module.exports={entry,monitor};
+module.exports={entry,monitor,binance};

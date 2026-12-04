@@ -20,6 +20,7 @@ $('group').value=group;
 const state=Object.fromEntries(keys.map(k=>[k,{size:innerWidth<640?45:122,offset:0}]));
 let hover=null,drag=null,geom=null,loading=false,timer,lastUpdate=0,errors={},meta=false,lastPoll=0,rateUntil=0;
 const local=location.origin==='http://127.0.0.1:8765';
+const hosted=document.documentElement?.dataset.cloud;
 const hosts=local?['']:['https://data-api.binance.vision','https://api.binance.com'];
 let host=0;
 async function query(endpoint,params={}){
@@ -43,6 +44,8 @@ async function query(endpoint,params={}){
   }
 }
 function setSeries(k,ds){
+  // Both the Vercel worker and the hosted chart use the most recent 3000 bars.
+  if(hosted&&ds.b.length>3000)ds.b=ds.b.slice(-3000);
   const old=series[k],v=state[k];
   if(old&&v.offset>0) v.offset+=(ds.b.at(-1).t-old.b.at(-1).t)/TR.intervals[k];
   series[k]=ds;
@@ -53,7 +56,12 @@ function badge(){
   const text=$('telegram');
   text.textContent='Telegram · '+(tgLabel||'настроить');
   text.className=tgColor;
-  if(monitorGroup&&monitorGroup!==group) {
+  if(hosted){
+    text.textContent='Telegram · '+(hosted==='off'?'настроить':'Vercel · '+hosted);
+    text.title='Настройки опубликованной версии. Доставка подтверждается в Telegram.';
+  }
+  const botGroup=monitorGroup||(hosted!=='off'?hosted:null);
+  if(botGroup&&botGroup!==group) {
     text.textContent+=' · другая группа';
     text.className='exit';
   }
@@ -144,7 +152,7 @@ function status(){
     $('error').textContent=failed.map(k=>frames[k]).join(' / ')+' · '+message+
       ' История этих интервалов не обновлена. '+
       (Date.now()<rateUntil?'Повторная попытка после паузы Binance.':
-      'Нажми ↻ для повторной загрузки.'+(!local&&message==='Нет связи с Binance.'?' Если браузер блокирует запросы, запусти node start.cjs из архива.':''));
+      'Нажми ↻ для повторной загрузки.'+(!hosted&&!local&&message==='Нет связи с Binance.'?' Если браузер блокирует запросы, запусти node start.cjs из архива.':''));
   }
   $('cover').hidden=!!ds;
   $('cover').textContent=errors[tf]?'Нет сохранённых свечей. Для первой загрузки нужен доступ к Binance.':'Загружаю свечи Binance…';

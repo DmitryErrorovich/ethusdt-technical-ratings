@@ -28,6 +28,7 @@ button:disabled{opacity:.5;cursor:wait}
 :focus-visible{outline:2px solid var(--sel);outline-offset:2px}
 small b{font-weight:550}
 .actions{flex-wrap:wrap;gap:8px}#telegram{padding:6px 10px;font-size:12px}
+html[data-cloud] .onlyLocal,html:not([data-cloud]) .onlyCloud{display:none}
 .conn{font-size:13px;color:var(--dim)}
 .conn:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:8px;background:currentColor}
 #refresh{font-size:19px;line-height:1}
@@ -104,16 +105,21 @@ details{margin-top:16px;line-height:1.65}summary{cursor:pointer;width:fit-conten
 </section>
 <div class="caption" id="note"></div>
 <details id="tgGuide"><summary>Оповещения в Telegram</summary>
+<div class="onlyCloud">
+<p>Для владельца проекта. В Vercel открой Settings → Environment Variables и задай для Production <code>TELEGRAM_BOT_TOKEN</code> и <code>TELEGRAM_CHAT_ID</code>. После этого выполни Redeploy. Монитор отдельно проверяет 15 минут, 1 час и 4 часа. Компьютер и браузер можно выключить.</p>
+<p>Название группы на кнопке показывает настройки при сборке. Доставку можно проверить по тестовому сообщению после деплоя. Выбор группы в браузере не меняет настройки бота. Оповещения получает только владелец настроенного чата. Сигналы старше 15 минут пропускаются.</p>
+</div>
+<div class="onlyLocal">
 <p>Монитор запускается отдельно от HTML. Создай личного бота командой <code>/newbot</code> у <a href="https://t.me/BotFather" target="_blank" rel="noreferrer">@BotFather</a>. В папке <a href="https://github.com/DmitryErrorovich/ethusdt-technical-ratings" target="_blank" rel="noreferrer">проекта</a> запусти <code>node start.cjs --telegram</code> (Node.js 20+). Введи токен только в скрытый запрос в терминале, выбери группу, открой выданную ссылку и нажми Start. Подтверди свой чат. Бот отправит пробное сообщение.</p>
 <p>Пока компьютер включён, не спит и команда работает, бот сообщает о новых входах и разворотах на 15 мин, 1 ч и 4 ч. Следить за вкладкой не обязательно. Переключение группы на графике не меняет группу бота. Для перенастройки останови сервер сочетанием Ctrl+C и запусти <code>node start.cjs --setup</code>.</p>
 <p>Статус монитора виден только на <a href="http://127.0.0.1:8765" target="_blank" rel="noreferrer">странице локального сервера</a>. «3 из 3» означает свежие данные на всех интервалах. При ошибках смотри терминал. История при первом запуске и сигналы старше 15 минут не рассылаются.</p>
-</details>
+</div></details>
 <details><summary>Как читать график</summary>
 <p>Нажми на карточку интервала. Число и подпись показывают рейтинг последней закрытой свечи, время справа — момент её закрытия. Время на графике соответствует открытию свечи. Часовой пояс берётся из настроек компьютера. Цена сверху обновляется примерно раз в 15 секунд, пока вкладка активна. Изменение за сутки приблизительное.</p>
 <p>Каждый интервал рассчитывается независимо. В режиме «Все индикаторы» группы имеют равный вес. Вход в лонг возможен при рейтинге строго выше +0,5, в шорт — строго ниже −0,5. Порог ±0,1 меняет только подпись. Такие же сигналы при уже открытой позиции в том же направлении не создают новую сделку. Ослабление рейтинга само по себе позицию не закрывает.</p>
 <p>Треугольник отмечает исполнение на открытии следующей свечи. Размер виртуальной позиции — 5% капитала. Ромб означает выход по стопу, трейлингу или развороту. Наведи курсор на свечу с отметкой, чтобы увидеть цену и причину. Пунктир показывает стоп на закрытии свечи для следующего бара. На незакрытой свече рейтинг отсутствует, а стоп и выход предварительные.</p>
 <p>Стоп считается от цены входа на расстоянии 3 × ATR(14). Когда цена проходит 5 × ATR в пользу позиции, стоп следует за лучшей ценой на расстоянии 2 × ATR. ATR обновляется по закрытым свечам. Первые свечи могут иметь неполный набор индикаторов и ещё не иметь ATR.</p>
-<p>Начальная история — до 3 000 свечей на интервал. Пока приложение открыто, она растёт до 6 000, затем сокращается до 3 000. При сдвиге начала истории результаты могут измениться. Браузер по возможности сохраняет котировки локально. Без соединения показывается последняя сохранённая история с предупреждением.</p>
+<p>Начальная история — до 3 000 свечей на интервал. <span class="onlyLocal">Пока приложение открыто, она растёт до 6 000, затем сокращается до 3 000.</span><span class="onlyCloud">Сайт и облачный монитор используют последние 3 000 свечей.</span> При сдвиге начала истории результаты могут измениться. Браузер по возможности сохраняет котировки локально. Без соединения показывается последняя сохранённая история с предупреждением.</p>
 <p>График показывает симуляцию. Внутри свечи используется предполагаемый порядок движения цены по OHLC. Отметки могут отличаться от TradingView из-за начальной истории, округления и исполнения стопов. Шорт на спотовом графике виртуальный. Реальные заявки, комиссии и проскальзывание отсутствуют.</p>
 <p>Правила рейтинга основаны на <a href="https://www.tradingview.com/script/jDWyb5PG-TechnicalRating/" target="_blank" rel="noreferrer">TechnicalRating v3 © TradingView</a>. Исходный код включён в HTML под <a href="https://mozilla.org/MPL/2.0/" target="_blank" rel="noreferrer">MPL 2.0</a>. Приложение не связано с TradingView или Binance.</p>
 </details>
@@ -397,6 +403,7 @@ $('group').value=group;
 const state=Object.fromEntries(keys.map(k=>[k,{size:innerWidth<640?45:122,offset:0}]));
 let hover=null,drag=null,geom=null,loading=false,timer,lastUpdate=0,errors={},meta=false,lastPoll=0,rateUntil=0;
 const local=location.origin==='http://127.0.0.1:8765';
+const hosted=document.documentElement?.dataset.cloud;
 const hosts=local?['']:['https://data-api.binance.vision','https://api.binance.com'];
 let host=0;
 async function query(endpoint,params={}){
@@ -420,6 +427,8 @@ async function query(endpoint,params={}){
   }
 }
 function setSeries(k,ds){
+  // Both the Vercel worker and the hosted chart use the most recent 3000 bars.
+  if(hosted&&ds.b.length>3000)ds.b=ds.b.slice(-3000);
   const old=series[k],v=state[k];
   if(old&&v.offset>0) v.offset+=(ds.b.at(-1).t-old.b.at(-1).t)/TR.intervals[k];
   series[k]=ds;
@@ -430,7 +439,12 @@ function badge(){
   const text=$('telegram');
   text.textContent='Telegram · '+(tgLabel||'настроить');
   text.className=tgColor;
-  if(monitorGroup&&monitorGroup!==group) {
+  if(hosted){
+    text.textContent='Telegram · '+(hosted==='off'?'настроить':'Vercel · '+hosted);
+    text.title='Настройки опубликованной версии. Доставка подтверждается в Telegram.';
+  }
+  const botGroup=monitorGroup||(hosted!=='off'?hosted:null);
+  if(botGroup&&botGroup!==group) {
     text.textContent+=' · другая группа';
     text.className='exit';
   }
@@ -521,7 +535,7 @@ function status(){
     $('error').textContent=failed.map(k=>frames[k]).join(' / ')+' · '+message+
       ' История этих интервалов не обновлена. '+
       (Date.now()<rateUntil?'Повторная попытка после паузы Binance.':
-      'Нажми ↻ для повторной загрузки.'+(!local&&message==='Нет связи с Binance.'?' Если браузер блокирует запросы, запусти node start.cjs из архива.':''));
+      'Нажми ↻ для повторной загрузки.'+(!hosted&&!local&&message==='Нет связи с Binance.'?' Если браузер блокирует запросы, запусти node start.cjs из архива.':''));
   }
   $('cover').hidden=!!ds;
   $('cover').textContent=errors[tf]?'Нет сохранённых свечей. Для первой загрузки нужен доступ к Binance.':'Загружаю свечи Binance…';

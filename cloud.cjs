@@ -73,7 +73,12 @@ function consumer({env,built,send,clock=Date.now,query=binance,connect=client,lo
     const tell=text=>connect(cfg.token)('sendMessage',{chat_id:cfg.chat,text});
     if(message?.kind==='ready'){
       if(now-built>=3*3600000)return;
-      await market(query,'15m');
+      await Promise.all(intervals.map(async ([tf])=>{
+        const {ds,tick}=await market(query,tf);
+        if(!Number.isFinite(TR.analyze(ds,cfg.group,tick).scores.at(-1)?.[cfg.group])){
+          throw Error('Не рассчитан рейтинг '+tf);
+        }
+      }));
       await tell('✅ ETHUSDT · Vercel подключён\nПолучены свечи Binance Spot. Монитор отслеживает 15 мин, 1 ч и 4 ч. '+groups[cfg.group]+'.\nЛокальный монитор можно остановить.');
       return;
     }

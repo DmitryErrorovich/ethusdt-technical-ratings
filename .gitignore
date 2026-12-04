@@ -4,3 +4,6 @@ telegram.json*
 history-*.json*
 .ethusdt-technical-ratings/
 .DS_Store
+dist/
+node_modules/
+.vercel/

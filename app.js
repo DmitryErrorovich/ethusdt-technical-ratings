@@ -1,0 +1,319 @@
+// SPDX-License-Identifier: MPL-2.0
+'use strict';
+const $=id=>document.getElementById(id), canvas=$('chart'),ctx=canvas.getContext('2d');
+const frames={'15m':'15 мин','1h':'1 час','4h':'4 часа'},keys=Object.keys(frames),series={},model={};
+const buy='#54dfb6',sell='#ff8694',exitColor='#fdcc77',line='#26344a',dim='#a0b0c8',accent='#aaa3ff';
+const fmt=(x,n=2)=>Number.isFinite(x)?x.toLocaleString('ru-RU',{maximumFractionDigits:n,minimumFractionDigits:n}):'—';
+const signed=(x,n=3)=>(x>0?'+':'')+fmt(x,n);
+const clock=(t,sec=false)=>new Date(t).toLocaleTimeString('ru-RU',sec?{}:{hour:'2-digit',minute:'2-digit'});
+const day=t=>new Date(t).toLocaleDateString('ru-RU',{day:'2-digit',month:'2-digit'});
+const when=t=>day(t)+' '+clock(t);
+const side=d=>d>0?'Лонг':d<0?'Шорт':'Вне позиции';
+const cls=d=>d>0?'buy':d<0?'sell':'flat';
+const label=x=>!Number.isFinite(x)?'Нет рейтинга':x>.5?'Сильная покупка':x>.1?'Покупка':x<-.5?'Сильная продажа':x<-.1?'Продажа':'Нейтрально';
+function save(k,v){try{localStorage.setItem('eth3_'+k,JSON.stringify(v))}catch{}}
+function read(k){try{return JSON.parse(localStorage.getItem('eth3_'+k))}catch{return null}}
+let tf=keys.includes(read('tf'))?read('tf'):'15m';
+let group=['All','MAs','Oscillators'].includes(read('group'))?read('group'):'All';
+let tick=Number(read('tick'))||0.01;
+$('group').value=group;
+const state=Object.fromEntries(keys.map(k=>[k,{size:innerWidth<640?45:122,offset:0}]));
+let hover=null,drag=null,geom=null,loading=false,timer,lastUpdate=0,errors={},meta=false,lastPoll=0,rateUntil=0;
+const local=location.origin==='http://127.0.0.1:8765';
+const hosts=local?['']:['https://data-api.binance.vision','https://api.binance.com'];
+let host=0;
+async function query(endpoint,params={}){
+  for(let attempt=0;attempt<hosts.length;attempt++){
+    const index=(host+attempt)%hosts.length;
+    const control=new AbortController(),timeout=setTimeout(()=>control.abort(),13000);
+    try{
+      const res=await fetch(hosts[index]+'/api/v3/'+endpoint+'?'+new URLSearchParams(params),{
+        signal:control.signal,credentials:'omit',cache:'no-store'});
+      if(!res.ok){
+        if([429,418].includes(res.status))rateUntil=Date.now()+1000*(Number(res.headers.get('Retry-After'))||300);
+        throw Error('Binance вернула HTTP '+res.status+'.');
+      }
+      const data=await res.json();
+      host=index;
+      return data;
+    } catch(e) {
+      if(!(e instanceof TypeError||e.name==='AbortError'))throw e;
+      if(attempt===hosts.length-1)throw Error("Нет связи с Binance.");
+    } finally { clearTimeout(timeout) }
+  }
+}
+function setSeries(k,ds){
+  const old=series[k],v=state[k];
+  if(old&&v.offset>0) v.offset+=(ds.b.at(-1).t-old.b.at(-1).t)/TR.intervals[k];
+  series[k]=ds;
+  model[k]=TR.analyze(ds,group,tick);
+}
+async function refresh(force=false){
+  clearTimeout(timer);
+  if(loading)return;
+  if(Date.now()<rateUntil){timer=setTimeout(refresh,Math.min(180000,rateUntil-Date.now()+100));return;}
+  if(document.hidden&&!force)return;
+  loading=true;
+  $('refresh').disabled=true;
+  try{
+    if(!meta){
+      const data=await query('exchangeInfo',{symbol:'ETHUSDT'});
+      const value=+data.symbols?.find(s=>s.symbol==='ETHUSDT')?.filters.find(f=>f.filterType==='PRICE_FILTER')?.tickSize;
+      if(!(value>0))throw Error("Не удалось получить шаг цены ETHUSDT.");
+      tick=value;meta=true;save('tick',tick);
+    }
+    const now=+(await query('time')).serverTime;
+    if(!(now>0))throw Error("Не удалось получить время Binance.");
+    await Promise.all(keys.map(async k=>{
+      try {
+        const prev=series[k];
+        const ds=await TR.sync(query,k,force&&errors[k]?null:prev,now);
+        setSeries(k,ds);
+        if(!prev||prev.b.at(-1).t!==ds.b.at(-1).t||!lastUpdate||force)save(k,ds);
+        delete errors[k];
+        lastUpdate=Date.now();
+        render();
+      }catch(e){errors[k]=e.message;}
+    }));
+  }catch(e){for(const k of keys)errors[k]=e.message;}
+  finally{
+    loading=false;
+    lastPoll=Date.now();
+    $('refresh').disabled=false;
+    render();
+    if(!document.hidden)timer=setTimeout(refresh,Object.keys(errors).length?60000:15000);
+  }
+}
+function status(){
+  const ds=series[tf],conn=$('connection'),failed=keys.filter(k=>errors[k]);
+  const current=!!ds && !errors[tf] && lastUpdate && Date.now()-lastUpdate<45000 && !ds.cached;
+  conn.className='conn '+(current?'buy':ds||failed.length?'exit':'flat');
+  conn.textContent=current?'Обновлено '+clock(ds.updated,true):ds?'Снимок '+when(ds.updated):failed.length?'Нет свежих данных':'Подключение…';
+  $('error').hidden=!failed.length;
+  if(failed.length){
+    const message=errors[failed[0]];
+    $('error').textContent=failed.map(k=>frames[k]).join(' / ')+' · '+message+
+      ' История этих интервалов не обновлена. '+
+      (Date.now()<rateUntil?'Повторная попытка после паузы Binance.':
+      'Нажми ↻ для повторной загрузки.'+(!local&&message==='Нет связи с Binance.'?' Если браузер блокирует запросы, запусти node start.cjs из архива.':''));
+  }
+  $('cover').hidden=!!ds;
+  $('cover').textContent=errors[tf]?'Нет сохранённых свечей. Для первой загрузки нужен доступ к Binance.':'Загружаю свечи Binance…';
+}
+for(const key of keys){
+  const button=document.createElement('button');
+  button.className='frame';
+  button.id=key;
+  button.onclick=()=>{tf=key;save('tf',key);hover=null;drag=null;render()};
+  $('frames').append(button);
+}
+function render(){
+  status();
+  for(const k of keys){
+    const el=$(k),m=model[k],s=m?.scores.at(-1),x=s?.[group]??NaN;
+    const color=cls(Math.abs(x)>.1?x:0),width=Math.abs(x||0)*50;
+    el.setAttribute('aria-pressed',k===tf);
+    el.innerHTML='<div class="line"><b>'+frames[k]+'</b><span class="score '+color+'">'+signed(x)+'</span></div>'+
+      '<div class="meter"><i style="left:25%"></i><i style="left:50%"></i><i style="left:75%"></i>'+
+      '<em class="'+color+'" style="left:'+(x<0?50-width:50)+'%;width:'+width+'%"></em></div>'+
+      '<div class="line"><span class="'+color+'">'+(s?label(x):errors[k]?'Нет данных':'Загрузка…')+'</span><small>'+
+      (s?(errors[k]||m.cached?'Архив · ':'')+when(s.t+TR.intervals[k]):'—')+'</small></div>';
+  }
+  const m=model[tf];
+  $('symbol').textContent='ETHUSDT · '+frames[tf];
+  $('price').textContent=fmt(m?.b.at(-1).c);
+  const ref=model['15m'];
+  const pc=ref&&m&&Math.abs(m.updated-ref.updated)<30000?ref.b.at(-97)?.c:null;
+  const change=pc?100*(m.b.at(-1).c/pc-1):NaN;
+  $('change').className=cls(change);
+  $('change').textContent=pc?signed(change,2)+'% · 24 ч':'';
+  if(!m){
+    for(const id of ['info','event','status','note'])$(id).textContent='';
+    draw();return;
+  }
+  const row=m.rows.at(-1),pos=m.pos;
+  const flag=m.live?'На текущей свече':'На закрытии';
+  $('status').innerHTML='<div class="strip"><span class="hint">'+flag+'</span><strong class="'+cls(row.d)+'">'+side(row.d)+'</strong>'+
+    (pos?' <span>Вход '+fmt(row.open)+'</span><span>'+(row.active?'Трейлинг ':'Стоп ')+fmt(row.stop)+'</span>'+
+      (!row.active?'<small>Активация '+fmt(row.activation)+'</small>':''):
+      row.order?'<span>На открытии → '+side(row.order)+'</span>':'')+'</div>';
+  const tr=m.trades.at(-1);
+  $('event').textContent=tr?'Последний выход · '+tr.why+' · '+when(m.b[tr.end].t)+
+    (m.live&&tr.end===m.b.length-1?' · предварительно':''):'';
+  $('note').textContent='Время '+Intl.DateTimeFormat().resolvedOptions().timeZone+
+    ' · Рейтинг по закрытым свечам · На текущей свече выход предварительный · Перетащи график для просмотра истории.';
+  draw();
+}
+function draw(){
+  const m=model[tf],v=state[tf],W=canvas.clientWidth,H=canvas.clientHeight,ratio=devicePixelRatio||1;
+  if(canvas.width!==Math.round(W*ratio)||canvas.height!==Math.round(H*ratio)){
+    canvas.width=Math.round(W*ratio);canvas.height=Math.round(H*ratio);
+  }
+  const g=ctx;
+  g.setTransform(ratio,0,0,ratio,0,0);g.clearRect(0,0,W,H);
+  $('hover').hidden=true;
+  if(!m||!W){geom=null;return;}
+  const b=m.b,last=b.length-1,left=11,right=W-79,top=10,bottom=H-91,vb=H-32;
+  const count=Math.min(v.size,b.length);
+  v.offset=Math.min(b.length-count,Math.max(0,Math.round(v.offset)));
+  const end=last-v.offset, start=end-count+1, dx=(right-left)/(count+3);
+  const x=i=>left+(i-start+.5)*dx;
+  let min=Infinity,max=-Infinity,vmax=1;
+  for(let i=start;i<=end;i++){
+    min=Math.min(min,b[i].l);max=Math.max(max,b[i].h);vmax=Math.max(vmax,b[i].v);
+    const s=m.rows[i].stop;
+    if(Number.isFinite(s)){min=Math.min(min,s);max=Math.max(max,s);}
+  }
+  const pad=(max-min||min*.01)*.135;
+  max+=pad;min-=pad;
+  const y=p=>top+(max-p)*(bottom-top)/(max-min);
+  function stroke(a,b,c,d,color,dash=[],width=1){
+    g.beginPath();g.setLineDash(dash);g.lineWidth=width;g.moveTo(a,b);g.lineTo(c,d);g.strokeStyle=color;g.stroke();g.setLineDash([]);
+  }
+  function text(s,x,y,color=dim,size=12,align='left',bold=false){
+    g.font=(bold?'bold ':'')+size+'px -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif';
+    g.textAlign=align;g.textBaseline='middle';g.fillStyle=color;g.fillText(s,x,y);
+  }
+  function priceTag(p,yp,color){
+    g.fillStyle=color;g.fillRect(right+2,yp-10,W-right-3,20);
+    text(fmt(p),right+39,yp,'#101827',12,'center',true);
+  }
+  const aim=(max-min)/Math.max(4,Math.floor((bottom-top)/51)),mag=10**Math.floor(Math.log10(aim));
+  const step=Math.max(.01,[1,2,2.5,5,10].find(n=>n*mag>=aim)*mag);
+  for(let t=Math.ceil(min/step)*step;t<=max;t+=step){
+    stroke(left,y(t),right,y(t),line);text(fmt(t),right+8,y(t));
+  }
+  const gap=Math.max(1,Math.ceil((W<600?98:122)/dx));
+  for(let i=end-Math.ceil(39/dx);i>=start+Math.ceil(34/dx);i-=gap){
+    stroke(x(i),top,x(i),vb,'#1e2a3c');
+    text(when(b[i].t),x(i),H-15,dim,11,'center');
+  }
+  stroke(right,0,right,vb,line);stroke(left,vb,right,vb,line);
+  text('Объём',right+8,vb-21,dim,11);
+  const body=Math.max(1,Math.min(dx*.74,32));
+  for(let i=start;i<=end;i++){
+    const bar=b[i],u=x(i),col=bar.o<=bar.c?buy:sell;
+    stroke(u,y(bar.h),u,y(bar.l),col);
+    const t=Math.min(y(bar.o),y(bar.c)),ht=Math.max(1,Math.abs(y(bar.o)-y(bar.c)));
+    g.fillStyle=col;g.fillRect(u-body/2,t,body,ht);
+    if(i===last&&m.live&&body>3&&ht>3){
+      g.fillStyle='#151f30';g.fillRect(u-body/2+1,t+1,body-2,ht-2);
+    }
+    const height=Math.max(1,44*bar.v/vmax);
+    g.fillStyle=col+'62';g.fillRect(u-body/2,vb-height,body,height);
+  }
+  // A single path preserves dashes even on small bars.
+  g.beginPath();
+  let connected=false;
+  for(let i=start;i<=end;i++){
+    const row=m.rows[i],s=row.stop;
+    if(!Number.isFinite(s)){connected=false;continue}
+    if(connected&&!row.entry)g.lineTo(x(i),y(s));else g.moveTo(x(i),y(s));
+    g.lineTo(x(i+1),y(s));connected=true;
+  }
+  g.setLineDash([5,3]);g.lineWidth=1.6;g.strokeStyle=accent;g.stroke();g.setLineDash([]);
+  if(end===last){
+    const z=b[last],col=z.c>=z.o?buy:sell;
+    stroke(left,y(z.c),right,y(z.c),col+'9e',[3,4]);
+    priceTag(z.c,y(z.c),col);
+  }
+  function marker(coords,color){
+    g.beginPath();g.moveTo(...coords[0]);for(const point of coords.slice(1))g.lineTo(...point);
+    g.closePath();g.strokeStyle='#0b1019';g.lineWidth=3;g.stroke();g.fillStyle=color;g.fill();
+  }
+  const sz=Math.min(7,Math.max(4,dx));
+  for(let i=start;i<=end;i++){
+    const e=m.rows[i].entry, u=x(i);
+    if(e){
+      const tip=e===1?y(b[i].l)+5:y(b[i].h)-5;
+      marker([[u,tip],[u+sz,tip+sz*1.8*e],[u-sz,tip+sz*1.8*e]],e===1?buy:sell);
+    }
+    for(const ex of m.rows[i].exits){
+      const y0=y(ex.close);
+      marker([[u,y0-sz],[u+sz,y0],[u,y0+sz],[u-sz,y0]],exitColor);
+    }
+  }
+  geom={left,dx,start,end,count,right};
+  const hit=hover&&!drag&&hover.x>=left&&hover.x<=right&&hover.y<vb;
+  const i=hit?Math.min(end,start+Math.floor((hover.x-left)/dx)):end;
+  const bar=b[i],row=m.rows[i],score=m.scores[i];
+  const live=i===last&&m.live;
+  const tag=live?(m.cached||errors[tf]?'Не закрыта на момент снимка':'Текущая свеча'):('Рейтинг '+signed(row.signal));
+  $('info').innerHTML='<span>'+when(bar.t)+'</span>'+
+    ['Откр.','Макс.','Мин.','Закр.'].map((s,j)=>'<span>'+((live&&j===3)?'Цена':s)+' '+fmt(bar['ohlc'[j]])+'</span>').join('')+
+    '<span class="'+(live?'exit':cls(TR.direction(row.signal)))+'">'+tag+'</span>';
+  if(hit){
+    stroke(x(i),0,x(i),vb,'#8092ad',[3,4]);
+    if(hover.y>top&&hover.y<bottom){
+      stroke(left,hover.y,right,hover.y,'#8092ad',[3,4]);
+      priceTag(max-(max-min)*(hover.y-top)/(bottom-top),hover.y,'#bccae0');
+    }
+    const lines=[];
+    if(score)lines.push('Средние '+signed(score.MAs)+' · Осц. '+signed(score.Oscillators));
+    if(row.entry)lines.push('Вход · '+side(row.entry)+' · '+fmt(bar.o));
+    for(const e of row.exits)lines.push(e.why+' · '+fmt(e.close)+(live?' (предв.)':''));
+    if(row.d)lines.push(side(row.d)+' · '+(row.active?'Трейлинг ':'Стоп ')+fmt(row.stop));
+    if(row.order)lines.push('Следующее открытие → '+side(row.order));
+    if(!lines.length)lines.push('Свеча ещё формируется');
+    const tip=$('hover');tip.innerHTML=lines.join('<br>');tip.hidden=false;
+    tip.style.left=Math.max(4,Math.min(W-tip.offsetWidth-4,x(i)<W/2?x(i)+16:x(i)-tip.offsetWidth-16))+'px';
+    tip.style.top=(hover.y<H/2?H-tip.offsetHeight-38:13)+'px';
+  }
+}
+function zoom(scale,fraction=1){
+  if(!geom)return;
+  const v=state[tf],old=geom.count;
+  v.size=Math.min(model[tf].b.length,Math.max(18,Math.min(650,Math.round(old*scale))));
+  v.offset+=Math.round((old-v.size)*(1-fraction));
+  draw();
+}
+$('more').onclick=()=>zoom(.8);$('less').onclick=()=>zoom(1.25);
+$('last').onclick=()=>{hover=null;state[tf].offset=0;draw()};
+canvas.ondblclick=$('last').onclick;
+canvas.addEventListener('wheel',e=>{
+  if(!geom)return;
+  e.preventDefault();
+  if(Math.abs(e.deltaX)>Math.abs(e.deltaY)){
+    state[tf].offset-=Math.sign(e.deltaX)*Math.ceil(Math.abs(e.deltaX)/geom.dx);draw();
+  }else zoom(e.deltaY>0?1.08:1/1.08,Math.max(0,Math.min(1,(e.offsetX-geom.left)/(geom.count*geom.dx))));
+},{passive:false});
+canvas.onpointerdown=e=>{
+  if(!geom)return;
+  canvas.setPointerCapture(e.pointerId);
+  drag={x:e.clientX,offset:state[tf].offset};canvas.style.cursor='grabbing';
+};
+let scheduled=0;
+canvas.onpointermove=e=>{
+  hover={x:e.offsetX,y:e.offsetY};
+  if(drag&&geom)state[tf].offset=drag.offset+Math.round((e.clientX-drag.x)/geom.dx);
+  if(!scheduled)scheduled=requestAnimationFrame(()=>{scheduled=0;draw()});
+};
+canvas.onpointerup=e=>{
+  drag=null;canvas.style.cursor='crosshair';hover={x:e.offsetX,y:e.offsetY};draw();
+};
+canvas.onpointercancel=()=>{drag=null;hover=null;canvas.style.cursor='crosshair';draw()};
+canvas.onpointerleave=e=>{if(!drag&&e.pointerType==='mouse'){hover=null;draw()}};
+window.addEventListener('resize',draw);
+$('refresh').onclick=()=>refresh(true);
+$('group').onchange=()=>{
+  group=$('group').value;save('group',group);
+  for(const k of keys)if(series[k])setSeries(k,series[k]);
+  render();
+};
+document.addEventListener('visibilitychange',()=>{
+  if(!document.hidden){status();if(!loading)refresh();}
+  else {
+    clearTimeout(timer);
+    for(const k of keys)if(series[k])save(k,series[k]);
+  }
+});
+window.addEventListener('online',()=>refresh());
+window.addEventListener('offline',()=>{keys.forEach(k=>errors[k]='Нет сети.');render()});
+for(const k of keys){
+  try{
+    const ds=read(k);
+    if(ds&&TR.validate(ds.b).step===TR.intervals[k])setSeries(k,{...ds,cached:true});
+  }catch{}
+}
+render();refresh();
+setInterval(()=>{if(!document.hidden)status()},8000);

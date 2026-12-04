@@ -1,0 +1,76 @@
+const test=require('node:test'),a=require('node:assert/strict'),T=require('./core.js');
+const bar=(o,h=o,l=o,c=o,t=0)=>({o,h,l,c,t,v:3});
+function sim(b,d,vol=b.map(()=>1)){
+  return T.simulate(b,d.map((All,i)=>({All,n:i+1})),vol);
+}
+test('Strict thresholds',()=>{
+  a.deepEqual([-.501,-.5,0,.5,.501,NaN].map(T.direction),[-1,0,0,0,1,0]);
+});
+test('Next open, no pyramiding, no exit on neutral, reverse on opposite signal',()=>{
+  const result=sim([100,102,103,102,101].map(x=>bar(x)),[.6,.7,0,-.9,.8]);
+  a.deepEqual(result.rows.map(x=>x.entry),[0,1,0,0,-1]);
+  a.equal(result.trades[0].open,102);
+  a.equal(result.trades[0].close,101);
+  a.equal(result.trades[0].qty,50000/102);
+  a.equal(result.rows[4].order,1);
+});
+test('Stop inside entry bar uses previous ATR, not final entry-bar ATR',()=>{
+  const {trades}=sim([bar(100),bar(100,102,96,98)],[1,0],[1,8]);
+  a.equal(trades[0].close,97);
+});
+test('Stop crossed in a gap fills at open',()=>{
+  a.equal(sim([bar(100),bar(100),bar(95)],[1,0,0]).trades[0].close,95);
+});
+test('5 ATR is activation only; trailing distance is 2 ATR',()=>{
+  const {rows,trades}=sim([bar(100),bar(100,105,99,104),bar(104,108,103.5,105)],[1,0,0]);
+  a.equal(rows[1].active,true);
+  a.equal(rows[1].stop,103);
+  a.equal(trades[0].close,106);
+  a.equal(trades[0].end,2);
+});
+test('Short trailing stop, activation and exit within the same candle',()=>{
+  a.equal(sim([bar(100),bar(100,101,94,98)],[-1,0]).trades[0].close,96);
+});
+test('ATR with a gap: seed SMA, then Wilder smoothing',()=>{
+  const series=Array.from({length:14},()=>bar(100,101,99,100));
+  series.push(bar(106,108,104,105));
+  const atr=T.atr(series);
+  a.ok(Number.isNaN(atr[12]));a.equal(atr[13],2);a.equal(atr[14],2+6/14);
+});
+const rising=Array.from({length:300},(_,i)=>bar(110+i,111+i,109+i,110+i,900000*i));
+test('Full 26 votes, group weighting and Ichimoku trend',()=>{
+  const r=T.ratings(rising).at(-1);
+  a.equal(r.votes.length,26);
+  a.ok(r.votes.every(Number.isFinite));
+  a.equal(r.votes[14],1);
+  a.equal(r.All,(r.MAs+r.Oscillators)/2);
+});
+test('No future bars in past ratings; no signal from the live close',()=>{
+  const m=T.analyze({b:rising,live:true});
+  const earlier=T.analyze({b:rising.slice(0,250),live:false});
+  a.deepEqual(m.scores.slice(0,250),earlier.scores);
+  a.deepEqual(m.rows.slice(0,250),earlier.rows);
+  a.ok(Number.isNaN(m.rows.at(-1).signal));a.equal(m.rows.at(-1).order,0);
+});
+test('Zero volume: exclude VWMA from denominator',()=>{
+  const m=T.ratings(rising.map(b=>({...b,v:0}))).at(-1);
+  a.ok(Number.isNaN(m.votes[13]));
+  a.equal(m.MAs,m.votes.slice(0,15).filter(Number.isFinite).reduce((s,x)=>s+x,0)/14);
+});
+for (const [tf,step] of Object.entries(T.intervals)) test('Rolling history, pagination and candle confirmation '+tf,async()=>{
+  const t0=Date.UTC(2025,0,1);
+  let bars=Array.from({length:3102},(_,i)=>[t0+i*step,'100','103','98','102','20',t0+(i+1)*step-1]);
+  const q=async (path,p)=>{
+    a.equal(path,'klines');a.equal(p.symbol,'ETHUSDT');a.equal(p.interval,tf);
+    return bars.filter(row=>row[0]<=p.endTime).slice(-p.limit);
+  };
+  const m=await T.sync(q,tf,null,bars[3100][0]+1);
+  a.equal(m.b.length,3000);a.equal(m.live,true);
+  bars[3100][4]='101';
+  const next=await T.sync(q,tf,m,bars[3101][0]+5);
+  a.equal(next.b.length,3001);a.equal(next.b.at(-2).c,101);
+  a.equal(m.b.at(-1).c,102);
+  a.equal(next.b[0].t,m.b[0].t);
+  bars.splice(130,1);
+  await a.rejects(T.sync(q,tf,null,bars.at(-1)[0]+2),/пропущены/);
+});

@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://data-api.binance.vision https://api.binance.com http://127.0.0.1:8765; base-uri 'none'; form-action 'none'">
+<title>ETH / USDT · Technical Ratings</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1019;--panel:#111a28;--card:#151f30;--line:#29364c;--ink:#edf3fe;--dim:#a0b0c8;--buy:#54dfb6;--sell:#ff8694;--sel:#aaa3ff;--exit:#fdcc77}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:var(--bg);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1540px;margin:auto;padding:28px clamp(16px,4vw,65px)}
+header,.pair,.actions,.line,.strip,.foot,.legend,.top,.tools,.info,.group{display:flex;align-items:center;gap:13px}
+header,.line,.foot,.top{justify-content:space-between}
+header,.top,.foot,.legend,.info{flex-wrap:wrap}
+header{margin-bottom:22px}
+h1,h2,p{margin:0}
+h1{font-size:26px;letter-spacing:-.7px;line-height:1.22}
+h1 span{font-weight:450;color:var(--dim)}
+small,.hint,summary,.caption{color:var(--dim)}
+small{font-size:12px}
+#price{margin-left:14px;padding-left:24px;border-left:1px solid var(--line);font-weight:650;font-size:26px;letter-spacing:-.6px}
+#change{margin-left:-6px;font-size:13px}
+button,select{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:8px 12px;font:inherit;cursor:pointer}
+button:hover,select:hover{border-color:#63748d}
+button:disabled{opacity:.5;cursor:wait}
+:focus-visible{outline:2px solid var(--sel);outline-offset:2px}
+small b{font-weight:550}
+.conn{font-size:13px;color:var(--dim)}
+.conn:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:8px;background:currentColor}
+#refresh{font-size:19px;line-height:1}
+.barheader{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 10px}
+.barheader b{font-size:15px}
+.group{font-size:12px;color:var(--dim);gap:8px}
+.group select{padding:5px 8px;border-radius:7px}
+.frames{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.frame{text-align:left;border-radius:13px;padding:13px 18px 14px;background:var(--panel)}
+.frame[aria-pressed=true]{background:#212643;box-shadow:inset 0 0 0 1px var(--sel);border-color:var(--sel)}
+.frame .line b{font-size:18px}
+.frame .score{font-size:18px;font-weight:600}
+.frame .line:last-child{font-size:13px;gap:4px}
+.meter{height:4px;position:relative;background:#36435c;margin:12px 0;border-radius:2px}
+.meter i{position:absolute;top:-2px;height:8px;width:1px;background:#8390a7}
+.meter em{position:absolute;top:0;height:4px;background:currentColor;border-radius:3px}
+.buy{color:var(--buy)}.sell{color:var(--sell)}.exit{color:var(--exit)}.flat{color:#bdcbe0}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:15px;overflow:hidden}
+.top{padding:15px 19px 8px;gap:8px}
+.tools{gap:6px}.tools button{font-size:13px;line-height:18px;padding:5px 10px}
+.legend{font-size:12px;gap:14px}
+.legend strong{font-size:15px;margin-right:4px}
+.info{color:var(--dim);font-size:12px;min-height:34px;padding:0 20px 8px;gap:4px 15px}
+.info span{white-space:nowrap}
+#stage{position:relative}
+canvas{display:block;width:100%;height:clamp(350px,51vh,730px);touch-action:pan-y;cursor:crosshair}
+#cover{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--dim);padding:28px}
+[hidden]{display:none!important}
+.foot{border-top:1px solid var(--line);padding:11px 19px;gap:7px;font-size:13px}
+.foot strong{font-weight:600}.strip{gap:10px;flex-wrap:wrap}
+#event{min-height:20px}
+#status{font-size:13px}
+#error{border:1px solid #674c32;background:#30271e;color:#ffdcab;border-radius:9px;padding:10px 14px;font-size:13px;margin-bottom:14px;overflow-wrap:anywhere}
+details{margin-top:16px;line-height:1.65}summary{cursor:pointer;width:fit-content;font-size:13px}p{margin-top:10px;max-width:900px;color:#c6d3e5}a{color:var(--sel)}
+.caption{font-size:12px;margin-top:9px}
+#hover{position:absolute;pointer-events:none;background:#1c293d;box-shadow:0 4px 20px #03071170;border:1px solid #41536c;padding:7px 12px;border-radius:8px;font-size:13px;line-height:1.7}
+@media (max-width:900px){.frame .line:last-child{display:block}.frame small{display:block}.legend{gap:9px}}
+@media (max-width:640px){
+ main{padding:16px 10px}.frames{gap:5px}.frame{padding:9px}.frame .line:first-child{display:block}.frame .score{display:block;font-size:16px}
+ .frame .line b{font-size:16px}.frame small{font-size:10px}.frame .line:last-child{font-size:12px}
+ .pair{gap:7px}.pair svg{width:31px}h1{font-size:20px}#price{font-size:20px;padding-left:12px;margin-left:4px}#change{margin:0;font-size:11px}
+ .actions{width:100%;justify-content:space-between}header{gap:6px;margin-bottom:12px}
+ .top,.foot,.info{padding-left:11px;padding-right:11px}.legend strong{width:100%}.info{gap:3px 8px}
+ .group>span,.sub,.desktop{display:none}.meter{margin:9px 0}.caption{line-height:1.6}
+}
+</style>
+</head>
+<body><main>
+<header>
+  <div class="pair">
+    <svg width="46" height="46" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="24" fill="#292e54"/>
+    <path fill="#e4e2ff" d="M24 5 13 24l11-5zm0 38L13 27l11 6z"/>
+    <path fill="#aba7fa" d="M24 5 35 24l-11-5zm0 38 11-16-11 6zM13 24l11-5v12z"/>
+    <path fill="#766ee4" d="M35 24 24 19v12z"/></svg>
+    <div><h1>ETH <span>/ USDT</span></h1><small>Binance Spot</small></div>
+    <span id="price">—</span><span id="change" title="Изменение относительно закрытия 24 часа назад, с точностью до 15 минут"></span>
+  </div>
+  <div class="actions"><span id="connection" class="conn" role="status">Подключение…</span>
+    <button id="refresh" title="Обновить котировки" aria-label="Обновить">↻</button></div>
+</header>
+<div id="error" hidden role="alert"></div>
+<div class="barheader"><div><b>Technical Ratings</b> <small class="sub"> · по закрытым свечам</small></div>
+<label class="group"><span>Группа</span><select id="group" aria-label="Индикаторы рейтинга">
+<option value="All">Все индикаторы</option><option value="MAs">Скользящие средние</option><option value="Oscillators">Осцилляторы</option></select></label></div>
+<nav id="frames" class="frames" aria-label="Интервал графика"></nav>
+<section class="box">
+<div class="top">
+<div class="legend"><strong id="symbol"></strong><span class="buy">▲ Лонг</span><span class="sell">▼ Шорт</span><span class="exit">◆ Выход</span><span style="color:var(--sel)">┄ Стоп</span></div>
+<div class="tools"><button id="less" aria-label="Отдалить">−</button><button id="more" aria-label="Приблизить">＋</button><button id="last">К последней →</button></div>
+</div>
+<div class="info" id="info"></div>
+<div id="stage"><canvas id="chart" aria-label="Свечи ETHUSDT, входы и выходы стратегии"></canvas><div id="cover">Загружаю свечи Binance…</div><div id="hover" hidden></div></div>
+<div class="foot"><div id="status"></div><small id="event"></small></div>
+</section>
+<div class="caption" id="note"></div>
+<details><summary>Как читать график</summary>
+<p>Нажми на карточку интервала. Число и подпись показывают рейтинг последней закрытой свечи, время справа — момент её закрытия. Время на графике соответствует открытию свечи. Часовой пояс берётся из настроек компьютера. Цена сверху обновляется примерно раз в 15 секунд, пока вкладка активна. Изменение за сутки приблизительное.</p>
+<p>Каждый интервал рассчитывается независимо. В режиме «Все индикаторы» группы имеют равный вес. Вход в лонг возможен при рейтинге строго выше +0,5, в шорт — строго ниже −0,5. Порог ±0,1 меняет только подпись. Такие же сигналы при уже открытой позиции в том же направлении не создают новую сделку. Ослабление рейтинга само по себе позицию не закрывает.</p>
+<p>Треугольник отмечает исполнение на открытии следующей свечи. Размер виртуальной позиции — 5% капитала. Ромб означает выход по стопу, трейлингу или развороту. Наведи курсор на свечу с отметкой, чтобы увидеть цену и причину. Пунктир показывает стоп на закрытии свечи для следующего бара. На незакрытой свече рейтинг отсутствует, а стоп и выход предварительные.</p>
+<p>Стоп считается от цены входа на расстоянии 3 × ATR(14). Когда цена проходит 5 × ATR в пользу позиции, стоп следует за лучшей ценой на расстоянии 2 × ATR. ATR обновляется по закрытым свечам. Первые свечи могут иметь неполный набор индикаторов и ещё не иметь ATR.</p>
+<p>Начальная история — до 3 000 свечей на интервал. Пока приложение открыто, она растёт до 6 000, затем сокращается до 3 000. При сдвиге начала истории результаты могут измениться. Браузер по возможности сохраняет котировки локально. Без соединения показывается последняя сохранённая история с предупреждением.</p>
+<p>График показывает симуляцию. Внутри свечи используется предполагаемый порядок движения цены по OHLC. Отметки могут отличаться от TradingView из-за начальной истории, округления и исполнения стопов. Шорт на спотовом графике виртуальный. Реальные заявки, комиссии и проскальзывание отсутствуют.</p>
+<p>Правила рейтинга основаны на <a href="https://www.tradingview.com/script/jDWyb5PG-TechnicalRating/" target="_blank" rel="noreferrer">TechnicalRating v3 © TradingView</a>. Исходный код включён в HTML под <a href="https://mozilla.org/MPL/2.0/" target="_blank" rel="noreferrer">MPL 2.0</a>. Приложение не связано с TradingView или Binance.</p>
+</details>
+</main>
+<script>
+/* CORE */
+</script>
+<script>
+/* APP */
+</script>
+</body></html>

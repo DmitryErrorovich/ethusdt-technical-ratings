@@ -1,0 +1,693 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://data-api.binance.vision https://api.binance.com http://127.0.0.1:8765; base-uri 'none'; form-action 'none'">
+<title>ETH / USDT · Technical Ratings</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1019;--panel:#111a28;--card:#151f30;--line:#29364c;--ink:#edf3fe;--dim:#a0b0c8;--buy:#54dfb6;--sell:#ff8694;--sel:#aaa3ff;--exit:#fdcc77}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:var(--bg);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1540px;margin:auto;padding:28px clamp(16px,4vw,65px)}
+header,.pair,.actions,.line,.strip,.foot,.legend,.top,.tools,.info,.group{display:flex;align-items:center;gap:13px}
+header,.line,.foot,.top{justify-content:space-between}
+header,.top,.foot,.legend,.info{flex-wrap:wrap}
+header{margin-bottom:22px}
+h1,h2,p{margin:0}
+h1{font-size:26px;letter-spacing:-.7px;line-height:1.22}
+h1 span{font-weight:450;color:var(--dim)}
+small,.hint,summary,.caption{color:var(--dim)}
+small{font-size:12px}
+#price{margin-left:14px;padding-left:24px;border-left:1px solid var(--line);font-weight:650;font-size:26px;letter-spacing:-.6px}
+#change{margin-left:-6px;font-size:13px}
+button,select{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:8px 12px;font:inherit;cursor:pointer}
+button:hover,select:hover{border-color:#63748d}
+button:disabled{opacity:.5;cursor:wait}
+:focus-visible{outline:2px solid var(--sel);outline-offset:2px}
+small b{font-weight:550}
+.conn{font-size:13px;color:var(--dim)}
+.conn:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:8px;background:currentColor}
+#refresh{font-size:19px;line-height:1}
+.barheader{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 10px}
+.barheader b{font-size:15px}
+.group{font-size:12px;color:var(--dim);gap:8px}
+.group select{padding:5px 8px;border-radius:7px}
+.frames{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.frame{text-align:left;border-radius:13px;padding:13px 18px 14px;background:var(--panel)}
+.frame[aria-pressed=true]{background:#212643;box-shadow:inset 0 0 0 1px var(--sel);border-color:var(--sel)}
+.frame .line b{font-size:18px}
+.frame .score{font-size:18px;font-weight:600}
+.frame .line:last-child{font-size:13px;gap:4px}
+.meter{height:4px;position:relative;background:#36435c;margin:12px 0;border-radius:2px}
+.meter i{position:absolute;top:-2px;height:8px;width:1px;background:#8390a7}
+.meter em{position:absolute;top:0;height:4px;background:currentColor;border-radius:3px}
+.buy{color:var(--buy)}.sell{color:var(--sell)}.exit{color:var(--exit)}.flat{color:#bdcbe0}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:15px;overflow:hidden}
+.top{padding:15px 19px 8px;gap:8px}
+.tools{gap:6px}.tools button{font-size:13px;line-height:18px;padding:5px 10px}
+.legend{font-size:12px;gap:14px}
+.legend strong{font-size:15px;margin-right:4px}
+.info{color:var(--dim);font-size:12px;min-height:34px;padding:0 20px 8px;gap:4px 15px}
+.info span{white-space:nowrap}
+#stage{position:relative}
+canvas{display:block;width:100%;height:clamp(350px,51vh,730px);touch-action:pan-y;cursor:crosshair}
+#cover{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--dim);padding:28px}
+[hidden]{display:none!important}
+.foot{border-top:1px solid var(--line);padding:11px 19px;gap:7px;font-size:13px}
+.foot strong{font-weight:600}.strip{gap:10px;flex-wrap:wrap}
+#event{min-height:20px}
+#status{font-size:13px}
+#error{border:1px solid #674c32;background:#30271e;color:#ffdcab;border-radius:9px;padding:10px 14px;font-size:13px;margin-bottom:14px;overflow-wrap:anywhere}
+details{margin-top:16px;line-height:1.65}summary{cursor:pointer;width:fit-content;font-size:13px}p{margin-top:10px;max-width:900px;color:#c6d3e5}a{color:var(--sel)}
+.caption{font-size:12px;margin-top:9px}
+#hover{position:absolute;pointer-events:none;background:#1c293d;box-shadow:0 4px 20px #03071170;border:1px solid #41536c;padding:7px 12px;border-radius:8px;font-size:13px;line-height:1.7}
+@media (max-width:900px){.frame .line:last-child{display:block}.frame small{display:block}.legend{gap:9px}}
+@media (max-width:640px){
+ main{padding:16px 10px}.frames{gap:5px}.frame{padding:9px}.frame .line:first-child{display:block}.frame .score{display:block;font-size:16px}
+ .frame .line b{font-size:16px}.frame small{font-size:10px}.frame .line:last-child{font-size:12px}
+ .pair{gap:7px}.pair svg{width:31px}h1{font-size:20px}#price{font-size:20px;padding-left:12px;margin-left:4px}#change{margin:0;font-size:11px}
+ .actions{width:100%;justify-content:space-between}header{gap:6px;margin-bottom:12px}
+ .top,.foot,.info{padding-left:11px;padding-right:11px}.legend strong{width:100%}.info{gap:3px 8px}
+ .group>span,.sub,.desktop{display:none}.meter{margin:9px 0}.caption{line-height:1.6}
+}
+</style>
+</head>
+<body><main>
+<header>
+  <div class="pair">
+    <svg width="46" height="46" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="24" fill="#292e54"/>
+    <path fill="#e4e2ff" d="M24 5 13 24l11-5zm0 38L13 27l11 6z"/>
+    <path fill="#aba7fa" d="M24 5 35 24l-11-5zm0 38 11-16-11 6zM13 24l11-5v12z"/>
+    <path fill="#766ee4" d="M35 24 24 19v12z"/></svg>
+    <div><h1>ETH <span>/ USDT</span></h1><small>Binance Spot</small></div>
+    <span id="price">—</span><span id="change" title="Изменение относительно закрытия 24 часа назад, с точностью до 15 минут"></span>
+  </div>
+  <div class="actions"><span id="connection" class="conn" role="status">Подключение…</span>
+    <button id="refresh" title="Обновить котировки" aria-label="Обновить">↻</button></div>
+</header>
+<div id="error" hidden role="alert"></div>
+<div class="barheader"><div><b>Technical Ratings</b> <small class="sub"> · по закрытым свечам</small></div>
+<label class="group"><span>Группа</span><select id="group" aria-label="Индикаторы рейтинга">
+<option value="All">Все индикаторы</option><option value="MAs">Скользящие средние</option><option value="Oscillators">Осцилляторы</option></select></label></div>
+<nav id="frames" class="frames" aria-label="Интервал графика"></nav>
+<section class="box">
+<div class="top">
+<div class="legend"><strong id="symbol"></strong><span class="buy">▲ Лонг</span><span class="sell">▼ Шорт</span><span class="exit">◆ Выход</span><span style="color:var(--sel)">┄ Стоп</span></div>
+<div class="tools"><button id="less" aria-label="Отдалить">−</button><button id="more" aria-label="Приблизить">＋</button><button id="last">К последней →</button></div>
+</div>
+<div class="info" id="info"></div>
+<div id="stage"><canvas id="chart" aria-label="Свечи ETHUSDT, входы и выходы стратегии"></canvas><div id="cover">Загружаю свечи Binance…</div><div id="hover" hidden></div></div>
+<div class="foot"><div id="status"></div><small id="event"></small></div>
+</section>
+<div class="caption" id="note"></div>
+<details><summary>Как читать график</summary>
+<p>Нажми на карточку интервала. Число и подпись показывают рейтинг последней закрытой свечи, время справа — момент её закрытия. Время на графике соответствует открытию свечи. Часовой пояс берётся из настроек компьютера. Цена сверху обновляется примерно раз в 15 секунд, пока вкладка активна. Изменение за сутки приблизительное.</p>
+<p>Каждый интервал рассчитывается независимо. В режиме «Все индикаторы» группы имеют равный вес. Вход в лонг возможен при рейтинге строго выше +0,5, в шорт — строго ниже −0,5. Порог ±0,1 меняет только подпись. Такие же сигналы при уже открытой позиции в том же направлении не создают новую сделку. Ослабление рейтинга само по себе позицию не закрывает.</p>
+<p>Треугольник отмечает исполнение на открытии следующей свечи. Размер виртуальной позиции — 5% капитала. Ромб означает выход по стопу, трейлингу или развороту. Наведи курсор на свечу с отметкой, чтобы увидеть цену и причину. Пунктир показывает стоп на закрытии свечи для следующего бара. На незакрытой свече рейтинг отсутствует, а стоп и выход предварительные.</p>
+<p>Стоп считается от цены входа на расстоянии 3 × ATR(14). Когда цена проходит 5 × ATR в пользу позиции, стоп следует за лучшей ценой на расстоянии 2 × ATR. ATR обновляется по закрытым свечам. Первые свечи могут иметь неполный набор индикаторов и ещё не иметь ATR.</p>
+<p>Начальная история — до 3 000 свечей на интервал. Пока приложение открыто, она растёт до 6 000, затем сокращается до 3 000. При сдвиге начала истории результаты могут измениться. Браузер по возможности сохраняет котировки локально. Без соединения показывается последняя сохранённая история с предупреждением.</p>
+<p>График показывает симуляцию. Внутри свечи используется предполагаемый порядок движения цены по OHLC. Отметки могут отличаться от TradingView из-за начальной истории, округления и исполнения стопов. Шорт на спотовом графике виртуальный. Реальные заявки, комиссии и проскальзывание отсутствуют.</p>
+<p>Правила рейтинга основаны на <a href="https://www.tradingview.com/script/jDWyb5PG-TechnicalRating/" target="_blank" rel="noreferrer">TechnicalRating v3 © TradingView</a>. Исходный код включён в HTML под <a href="https://mozilla.org/MPL/2.0/" target="_blank" rel="noreferrer">MPL 2.0</a>. Приложение не связано с TradingView или Binance.</p>
+</details>
+</main>
+<script>
+// SPDX-License-Identifier: MPL-2.0
+// Rating rules based on TradingView/TechnicalRating/3 © TradingView.
+// https://www.tradingview.com/script/jDWyb5PG-TechnicalRating/
+// This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
+// https://mozilla.org/MPL/2.0/
+"use strict";
+const TR = (() => {
+  const periods = [10,20,30,50,100,200];
+  const names = [...periods.map(n=>'SMA '+n), ...periods.map(n=>'EMA '+n),'HMA 9','VWMA 20','Ichimoku',
+    'RSI 14','Stoch 14, 3, 3','CCI 20','ADX 14','AO','Momentum 10','MACD 12, 26, 9','Stoch RSI','Williams %R','Bull/Bear Power','Ultimate Osc.'];
+  const ok = Number.isFinite;
+  function mean(a) {
+    const v = a.filter(ok);
+    return v.reduce((s,x)=>s+x,0)/v.length;
+  }
+  function smooth(a,n,wilder=false) {
+    const alpha = wilder ? 1/n : 2/(n+1);
+    let seed=0, count=0, result=NaN;
+    return a.map(x=>{
+      if(ok(x)){
+        if(ok(result)) result += alpha*(x-result);
+        else if(!wilder) result=x;
+        else { seed+=x; if(++count===n) result=seed/n; }
+      }
+      return result;
+    });
+  }
+  const rma=(a,n)=>smooth(a,n,true);
+  // Ignore na samples in moving averages. Using differences preserves exact flat prices.
+  function ma(a,n,weighted=false) {
+    const q=[];
+    let v=NaN;
+    return a.map(x=>{
+      if(!ok(x)) return v;
+      if(q.length===n) q.shift();
+      q.push(x);
+      if(q.length<n) return NaN;
+      let sum=0;
+      for(let j=0;j<n;j++) sum+=(q[j]-x)*(weighted?j+1:1);
+      return v=x+sum/(weighted?n*(n+1)/2:n);
+    });
+  }
+  function extreme(a,i,n,sign) {
+    let z=-Infinity;
+    for(let j=Math.max(0,i+1-n); j<=i;j++) if(ok(a[j])) z=Math.max(z,a[j]*sign);
+    return ok(z)?z*sign:NaN;
+  }
+  function stoch(c,h,l) {
+    const raw=c.map((x,i)=>{
+      const lo=extreme(l,i,14,-1),hi=extreme(h,i,14,1);
+      return 100*(x-lo)/(hi-lo);
+    });
+    const k=ma(raw,3);
+    return {k,d:ma(k,3),raw};
+  }
+  function ranges(b) {
+    return b.map(({h,l},i)=>i?Math.max(h,b[i-1].c)-Math.min(l,b[i-1].c):h-l);
+  }
+  const atr=b=>rma(ranges(b),14);
+  function ratings(b) {
+    const c=b.map(a=>a.c), h=b.map(a=>a.h), l=b.map(a=>a.l), v=b.map(a=>a.v);
+    const sma=periods.map(n=>ma(c,n)), ema=periods.map(n=>smooth(c,n));
+    const half=ma(c,4,true), full=ma(c,9,true);
+    const hull=ma(half.map((x,i)=>2*x-full[i]),3,true);
+    const pv=ma(c.map((x,i)=>x*v[i]),20), mv=ma(v,20);
+    const mid=n=>c.map((_,i)=>(extreme(h,i,n,1)+extreme(l,i,n,-1))/2);
+    const conv=mid(9), base=mid(26), span=mid(52);
+    const delta=c.map((x,i)=>x-c[i-1]);
+    const gains=rma(delta.map(x=>Math.max(x,0)),14), losses=rma(delta.map(x=>Math.max(-x,0)),14);
+    const rsi=gains.map((x,i)=>losses[i]===0?100:100-100/(1+x/losses[i]));
+    const st=stoch(c,h,l), sr=stoch(rsi,rsi,rsi);
+    const cci=c.map((x,i)=>{
+      const center=sma[1][i];
+      if(!ok(center)) return NaN;
+      let dev=0;
+      for(let j=i-19;j<=i;j++) dev+=Math.abs(c[j]-center);
+      return (x-center)/(.015*dev/20);
+    });
+    const up=h.map((x,i)=>x-h[i-1]), down=l.map((x,i)=>l[i-1]-x);
+    const tr=ranges(b);
+    const dtr=rma(tr.map((t,i)=>i?t:NaN),14);
+    function directional(a,b) {
+      let last=NaN;
+      return rma(a.map((x,i)=>!i?NaN:x>b[i] && x>0?x:0),14)
+        .map((x,i)=>dtr[i]>0?(last=100*x/dtr[i]):last);
+    }
+    const plus=directional(up,down),minus=directional(down,up);
+    const adx=rma(plus.map((p,i)=>100*Math.abs(p-minus[i])/((p+minus[i])||1)),14);
+    const hl2=h.map((x,i)=>(x+l[i])/2), slowAO=ma(hl2,34);
+    const ao=ma(hl2,5).map((x,i)=>x-slowAO[i]), mom=c.map((x,i)=>x-c[i-10]);
+    const slowMacd=smooth(c,26), macd=smooth(c,12).map((x,i)=>x-slowMacd[i]);
+    const macdSignal=smooth(macd,9), power=smooth(c,13);
+    const bear=l.map((x,i)=>x-power[i]), bull=h.map((x,i)=>x-power[i]);
+    const bp=c.map((x,i)=>x-Math.min(l[i],c[i-1]));
+    const u=[7,14,28].map(n=>{
+      const denom=ma(tr,n);
+      return ma(bp,n).map((x,i)=>x/denom[i]);
+    });
+    const vote=(guard,buy,sell)=>!ok(guard)?NaN:buy?1:sell?-1:0;
+    const low=(a,i)=>a.k[i]<20&&a.d[i]<20&&a.k[i]>a.d[i];
+    const high=(a,i)=>a.k[i]>80&&a.d[i]>80&&a.k[i]<a.d[i];
+    return c.map((x,i)=>{
+      const p=i-1, j=i-26, a=(conv[j]+base[j])/2, z=span[j];
+      const maVote=y=>Math.abs(x-y)<=2*Number.EPSILON*Math.abs(x)?0:Math.sign(x-y);
+      const m=[...sma.map(s=>maVote(s[i])),...ema.map(s=>maVote(s[i])),maVote(hull[i]),
+        maVote(mv[i]>0?pv[i]/mv[i]:NaN),
+        vote(span[i],a>z&&base[i]>a&&conv[i]>base[i]&&x>conv[i],
+          a<z&&base[i]<a&&conv[i]<base[i]&&x<conv[i])];
+      const trend=ema[3][i],uval=100*(4*u[0][i]+2*u[1][i]+u[2][i])/7;
+      const turn=(d)=>ao[i]*d>0&&(ao[p]*d<=0||
+        (ao[p]*d>0 && (ao[i]-ao[p])*d>0 && (ao[i-2]-ao[p])*d>0));
+      const rising=adx[i]>20&&adx[i]>adx[p];
+      const o=[
+        vote(rsi[p],rsi[i]<30&&rsi[i]>rsi[p],rsi[i]>70&&rsi[i]<rsi[p]),
+        vote(st.d[p],low(st,i),high(st,i)),
+        vote(cci[p],cci[i]<-100&&cci[i]>cci[p],cci[i]>100&&cci[i]<cci[p]),
+        vote(adx[i],rising&&plus[i]>minus[i],rising&&plus[i]<minus[i]),
+        vote(ao[p],turn(1),turn(-1)),
+        vote(mom[p],mom[i]>mom[p],mom[i]<mom[p]),
+        vote(macdSignal[i],macd[i]>macdSignal[i],macd[i]<macdSignal[i]),
+        vote(trend,x<trend&&low(sr,i),x>trend&&high(sr,i)),
+        // Williams %R is raw stochastic minus 100.
+        vote(st.raw[p],st.raw[i]<20&&st.raw[i]>st.raw[p],st.raw[i]>80&&st.raw[i]<st.raw[p]),
+        vote(trend,x>trend&&bear[i]<0&&bear[i]>bear[p],x<trend&&bull[i]>0&&bull[i]<bull[p]),
+        vote(uval,uval>70,uval<30)
+      ];
+      const MAs=mean(m), Oscillators=mean(o);
+      return {All:mean([MAs,Oscillators]),MAs,Oscillators,votes:m.concat(o),n:i+1,t:b[i].t};
+    });
+  }
+  const direction=x=>x>.5?1:x<-.5?-1:0;
+  // Historical OHLC simulation, no tick feed, margin, lot constraints or funding.
+  function simulate(b,r,vol,{group="All",initial=1000000,pct=5,fee=0,tick=.01,warm=0,slip=0}={}) {
+    const trades=[], rows=[];
+    let cash=initial, peak=initial, dd=0, pos=null, order=0;
+    const round=x=>Math.round(x/tick)*tick;
+    const fill=(x,d)=>Math.max(tick,round(x+d*tick*slip));
+    function exit(i,price,why){
+      const close=fill(price,-pos.d);
+      const realized=(close-pos.open)*pos.d*pos.qty-close*pos.qty*fee/100;
+      cash+=realized;
+      trades.push({...pos,end:i,close,net:realized-pos.cost,why});
+      pos=null;
+    }
+    function update(a){
+      if(!pos||!ok(a)) return;
+      const {d,open}=pos;
+      pos.activation=round(open+d*5*a);
+      pos.offset=Math.round(2*a/tick)*tick;
+      if(!pos.active) pos.stop=round(open-d*3*a);
+      else ratchet(pos.best);
+    }
+    function ratchet(x){
+      const d=pos.d;
+      if(pos.best==null||d*(x-pos.best)>0) pos.best=x;
+      const stop=round(pos.best-d*pos.offset);
+      if(!ok(pos.stop)||d*(stop-pos.stop)>0) pos.stop=stop;
+    }
+    for(let i=0;i<b.length;i++){
+      const {o,h,l,c}=b[i];
+      let entry=0;
+      const before=trades.length;
+      if(order && pos && pos.d!==order) exit(i,o,'Разворот');
+      if(order && !pos && cash>0){
+        const open=fill(o,order),qty=cash*pct/100/open,cost=open*qty*fee/100;
+        pos={d:order,start:i,open,qty,cost,active:false,stop:NaN,activation:NaN};
+        cash-=cost; entry=order;
+        update(vol[i-1]);
+      }
+      if(pos){
+        const path=h-o<o-l?[o,h,l,c]:[o,l,h,c];
+        const d=pos.d;
+        for(let k=0;k<4;k++){
+          const x=path[k];
+          if(ok(pos.stop)&&d*(x-pos.stop)<=tick*1e-7){
+            exit(i,k===0?x:pos.stop,pos.active?'Трейлинг':'Стоп');break;
+          }
+          if(!pos.active&&d*(x-pos.activation)>=-tick*1e-7) pos.active=true;
+          if(pos.active) ratchet(x);
+        }
+      }
+      const equity=cash+(pos?(c-pos.open)*pos.d*pos.qty:0);
+      peak=Math.max(peak,equity);
+      dd=Math.max(dd,(peak-equity)/peak*100);
+      const signal=r[i]?.[group]??NaN;
+      const d=r[i]?.n>warm?direction(signal):0;
+      order=(pos?.d!==d && equity>0)?d:0;
+      // Orders refreshed after this bar cannot affect its earlier prices.
+      update(vol[i]);
+      rows.push({equity,entry,exits:trades.slice(before),order,signal,d:pos?.d||0,
+        stop:pos?.stop,activation:pos?.activation,active:pos?.active,open:pos?.open});
+    }
+    return {rows,trades,pos,dd};
+  }
+  const intervals={'15m':900000,'1h':3600000,'4h':14400000};
+  function validate(b){
+    if(b.length<2||b.length>60000) throw Error("Нужен ряд от 2 до 60 000 свечей.");
+    b.sort((a,b)=>a.t-b.t);
+    const diffs=new Map();
+    for(let i=0;i<b.length;i++){
+      const {t,o,h,l,c,v}=b[i], diff=i?t-b[i-1].t:null;
+      if(![t,o,h,l,c].every(ok)||!ok(new Date(t).getTime())||diff===0||l<=0||
+        h<Math.max(c,o)||l>Math.min(c,o)||v<0||v===Infinity)
+        throw Error('Некорректная свеча № '+(i+1)+' после сортировки. Проверь время, дубликаты и OHLCV.');
+      if(i) diffs.set(diff,(diffs.get(diff)||0)+1);
+    }
+    const step=[...diffs].sort((a,b)=>b[1]-a[1]||a[0]-b[0])[0][0];
+    return {b,step,irregular:diffs.size>1};
+  }
+  // Pass the last bar separately. Its open can fill the previous order,
+  // but its changing close must never generate a rating or a new order.
+  function analyze(series,group="All",tick=.01){
+    const closed=series.live?series.b.slice(0,-1):series.b;
+    const scores=ratings(closed), vol=atr(closed);
+    const sim=simulate(series.b,scores,vol,{group,tick});
+    return {...series,scores,vol,...sim};
+  }
+  // Merge by open time. Always overlap the previous tail so the last
+  // developing candle is replaced by finalized exchange data.
+  async function sync(query,interval,prev,now){
+    const step=intervals[interval];
+    const start=prev?.b[0]?.t, tail=prev?.b.at(-1)?.t;
+    const count=tail ? Math.floor((now-tail)/step)+4 : 3000;
+    const fresh=!(count>=3&&count<1000&&prev);
+    let remain=fresh?3000:count;
+    const map=new Map((fresh?[]:prev.b).map(bar=>[bar.t,bar]));
+    let endTime=now;
+    while(remain>0){
+      const limit=Math.min(1000,remain);
+      const arr=await query('klines',{symbol:'ETHUSDT',interval,endTime,limit});
+      if(!Array.isArray(arr)||!arr.length)throw Error("Пустой ответ Binance.");
+      for(const x of arr){
+        const [t,o,h,l,c,v,end]=x.slice(0,7).map(Number);
+        if(!ok(v)||end!==t+step-1||t%step||t>endTime)throw Error("Неверное время или объём свечи.");
+        if(fresh||t>=start)map.set(t,{t,o,h,l,c,v});
+      }
+      if(!fresh && +arr.at(-1)[0]<tail)throw Error('Биржа вернула устаревший ответ.');
+      const next=+arr[0][0]-1;
+      if(next>=endTime)throw Error("Ошибка загрузки истории.");
+      endTime=next;
+      remain-=arr.length;
+      if(arr.length<limit)break;
+    }
+    const {b,irregular,step:actual}=validate([...map.values()]);
+    const last=b.at(-1);
+    if(actual!==step||irregular)throw Error("В данных пропущены свечи. Обнови историю.");
+    if(now-last.t>=step+20000||last.t>now)throw Error("На бирже нет свежей свечи.");
+    if(b.length>6000)b.splice(0,b.length-3000);
+    return {b,live:now<last.t+step,updated:now};
+  }
+  return {names,ratings,atr,direction,simulate,analyze,validate,intervals,sync};
+})();
+if(typeof module!=='undefined')module.exports=TR;
+
+</script>
+<script>
+// SPDX-License-Identifier: MPL-2.0
+'use strict';
+const $=id=>document.getElementById(id), canvas=$('chart'),ctx=canvas.getContext('2d');
+const frames={'15m':'15 мин','1h':'1 час','4h':'4 часа'},keys=Object.keys(frames),series={},model={};
+const buy='#54dfb6',sell='#ff8694',exitColor='#fdcc77',line='#26344a',dim='#a0b0c8',accent='#aaa3ff';
+const fmt=(x,n=2)=>Number.isFinite(x)?x.toLocaleString('ru-RU',{maximumFractionDigits:n,minimumFractionDigits:n}):'—';
+const signed=(x,n=3)=>(x>0?'+':'')+fmt(x,n);
+const clock=(t,sec=false)=>new Date(t).toLocaleTimeString('ru-RU',sec?{}:{hour:'2-digit',minute:'2-digit'});
+const day=t=>new Date(t).toLocaleDateString('ru-RU',{day:'2-digit',month:'2-digit'});
+const when=t=>day(t)+' '+clock(t);
+const side=d=>d>0?'Лонг':d<0?'Шорт':'Вне позиции';
+const cls=d=>d>0?'buy':d<0?'sell':'flat';
+const label=x=>!Number.isFinite(x)?'Нет рейтинга':x>.5?'Сильная покупка':x>.1?'Покупка':x<-.5?'Сильная продажа':x<-.1?'Продажа':'Нейтрально';
+function save(k,v){try{localStorage.setItem('eth3_'+k,JSON.stringify(v))}catch{}}
+function read(k){try{return JSON.parse(localStorage.getItem('eth3_'+k))}catch{return null}}
+let tf=keys.includes(read('tf'))?read('tf'):'15m';
+let group=['All','MAs','Oscillators'].includes(read('group'))?read('group'):'All';
+let tick=Number(read('tick'))||0.01;
+$('group').value=group;
+const state=Object.fromEntries(keys.map(k=>[k,{size:innerWidth<640?45:122,offset:0}]));
+let hover=null,drag=null,geom=null,loading=false,timer,lastUpdate=0,errors={},meta=false,lastPoll=0,rateUntil=0;
+const local=location.origin==='http://127.0.0.1:8765';
+const hosts=local?['']:['https://data-api.binance.vision','https://api.binance.com'];
+let host=0;
+async function query(endpoint,params={}){
+  for(let attempt=0;attempt<hosts.length;attempt++){
+    const index=(host+attempt)%hosts.length;
+    const control=new AbortController(),timeout=setTimeout(()=>control.abort(),13000);
+    try{
+      const res=await fetch(hosts[index]+'/api/v3/'+endpoint+'?'+new URLSearchParams(params),{
+        signal:control.signal,credentials:'omit',cache:'no-store'});
+      if(!res.ok){
+        if([429,418].includes(res.status))rateUntil=Date.now()+1000*(Number(res.headers.get('Retry-After'))||300);
+        throw Error('Binance вернула HTTP '+res.status+'.');
+      }
+      const data=await res.json();
+      host=index;
+      return data;
+    } catch(e) {
+      if(!(e instanceof TypeError||e.name==='AbortError'))throw e;
+      if(attempt===hosts.length-1)throw Error("Нет связи с Binance.");
+    } finally { clearTimeout(timeout) }
+  }
+}
+function setSeries(k,ds){
+  const old=series[k],v=state[k];
+  if(old&&v.offset>0) v.offset+=(ds.b.at(-1).t-old.b.at(-1).t)/TR.intervals[k];
+  series[k]=ds;
+  model[k]=TR.analyze(ds,group,tick);
+}
+async function refresh(force=false){
+  clearTimeout(timer);
+  if(loading)return;
+  if(Date.now()<rateUntil){timer=setTimeout(refresh,Math.min(180000,rateUntil-Date.now()+100));return;}
+  if(document.hidden&&!force)return;
+  loading=true;
+  $('refresh').disabled=true;
+  try{
+    if(!meta){
+      const data=await query('exchangeInfo',{symbol:'ETHUSDT'});
+      const value=+data.symbols?.find(s=>s.symbol==='ETHUSDT')?.filters.find(f=>f.filterType==='PRICE_FILTER')?.tickSize;
+      if(!(value>0))throw Error("Не удалось получить шаг цены ETHUSDT.");
+      tick=value;meta=true;save('tick',tick);
+    }
+    const now=+(await query('time')).serverTime;
+    if(!(now>0))throw Error("Не удалось получить время Binance.");
+    await Promise.all(keys.map(async k=>{
+      try {
+        const prev=series[k];
+        const ds=await TR.sync(query,k,force&&errors[k]?null:prev,now);
+        setSeries(k,ds);
+        if(!prev||prev.b.at(-1).t!==ds.b.at(-1).t||!lastUpdate||force)save(k,ds);
+        delete errors[k];
+        lastUpdate=Date.now();
+        render();
+      }catch(e){errors[k]=e.message;}
+    }));
+  }catch(e){for(const k of keys)errors[k]=e.message;}
+  finally{
+    loading=false;
+    lastPoll=Date.now();
+    $('refresh').disabled=false;
+    render();
+    if(!document.hidden)timer=setTimeout(refresh,Object.keys(errors).length?60000:15000);
+  }
+}
+function status(){
+  const ds=series[tf],conn=$('connection'),failed=keys.filter(k=>errors[k]);
+  const current=!!ds && !errors[tf] && lastUpdate && Date.now()-lastUpdate<45000 && !ds.cached;
+  conn.className='conn '+(current?'buy':ds||failed.length?'exit':'flat');
+  conn.textContent=current?'Обновлено '+clock(ds.updated,true):ds?'Снимок '+when(ds.updated):failed.length?'Нет свежих данных':'Подключение…';
+  $('error').hidden=!failed.length;
+  if(failed.length){
+    const message=errors[failed[0]];
+    $('error').textContent=failed.map(k=>frames[k]).join(' / ')+' · '+message+
+      ' История этих интервалов не обновлена. '+
+      (Date.now()<rateUntil?'Повторная попытка после паузы Binance.':
+      'Нажми ↻ для повторной загрузки.'+(!local&&message==='Нет связи с Binance.'?' Если браузер блокирует запросы, запусти node start.cjs из архива.':''));
+  }
+  $('cover').hidden=!!ds;
+  $('cover').textContent=errors[tf]?'Нет сохранённых свечей. Для первой загрузки нужен доступ к Binance.':'Загружаю свечи Binance…';
+}
+for(const key of keys){
+  const button=document.createElement('button');
+  button.className='frame';
+  button.id=key;
+  button.onclick=()=>{tf=key;save('tf',key);hover=null;drag=null;render()};
+  $('frames').append(button);
+}
+function render(){
+  status();
+  for(const k of keys){
+    const el=$(k),m=model[k],s=m?.scores.at(-1),x=s?.[group]??NaN;
+    const color=cls(Math.abs(x)>.1?x:0),width=Math.abs(x||0)*50;
+    el.setAttribute('aria-pressed',k===tf);
+    el.innerHTML='<div class="line"><b>'+frames[k]+'</b><span class="score '+color+'">'+signed(x)+'</span></div>'+
+      '<div class="meter"><i style="left:25%"></i><i style="left:50%"></i><i style="left:75%"></i>'+
+      '<em class="'+color+'" style="left:'+(x<0?50-width:50)+'%;width:'+width+'%"></em></div>'+
+      '<div class="line"><span class="'+color+'">'+(s?label(x):errors[k]?'Нет данных':'Загрузка…')+'</span><small>'+
+      (s?(errors[k]||m.cached?'Архив · ':'')+when(s.t+TR.intervals[k]):'—')+'</small></div>';
+  }
+  const m=model[tf];
+  $('symbol').textContent='ETHUSDT · '+frames[tf];
+  $('price').textContent=fmt(m?.b.at(-1).c);
+  const ref=model['15m'];
+  const pc=ref&&m&&Math.abs(m.updated-ref.updated)<30000?ref.b.at(-97)?.c:null;
+  const change=pc?100*(m.b.at(-1).c/pc-1):NaN;
+  $('change').className=cls(change);
+  $('change').textContent=pc?signed(change,2)+'% · 24 ч':'';
+  if(!m){
+    for(const id of ['info','event','status','note'])$(id).textContent='';
+    draw();return;
+  }
+  const row=m.rows.at(-1),pos=m.pos;
+  const flag=m.live?'На текущей свече':'На закрытии';
+  $('status').innerHTML='<div class="strip"><span class="hint">'+flag+'</span><strong class="'+cls(row.d)+'">'+side(row.d)+'</strong>'+
+    (pos?' <span>Вход '+fmt(row.open)+'</span><span>'+(row.active?'Трейлинг ':'Стоп ')+fmt(row.stop)+'</span>'+
+      (!row.active?'<small>Активация '+fmt(row.activation)+'</small>':''):
+      row.order?'<span>На открытии → '+side(row.order)+'</span>':'')+'</div>';
+  const tr=m.trades.at(-1);
+  $('event').textContent=tr?'Последний выход · '+tr.why+' · '+when(m.b[tr.end].t)+
+    (m.live&&tr.end===m.b.length-1?' · предварительно':''):'';
+  $('note').textContent='Время '+Intl.DateTimeFormat().resolvedOptions().timeZone+
+    ' · Рейтинг по закрытым свечам · На текущей свече выход предварительный · Перетащи график для просмотра истории.';
+  draw();
+}
+function draw(){
+  const m=model[tf],v=state[tf],W=canvas.clientWidth,H=canvas.clientHeight,ratio=devicePixelRatio||1;
+  if(canvas.width!==Math.round(W*ratio)||canvas.height!==Math.round(H*ratio)){
+    canvas.width=Math.round(W*ratio);canvas.height=Math.round(H*ratio);
+  }
+  const g=ctx;
+  g.setTransform(ratio,0,0,ratio,0,0);g.clearRect(0,0,W,H);
+  $('hover').hidden=true;
+  if(!m||!W){geom=null;return;}
+  const b=m.b,last=b.length-1,left=11,right=W-79,top=10,bottom=H-91,vb=H-32;
+  const count=Math.min(v.size,b.length);
+  v.offset=Math.min(b.length-count,Math.max(0,Math.round(v.offset)));
+  const end=last-v.offset, start=end-count+1, dx=(right-left)/(count+3);
+  const x=i=>left+(i-start+.5)*dx;
+  let min=Infinity,max=-Infinity,vmax=1;
+  for(let i=start;i<=end;i++){
+    min=Math.min(min,b[i].l);max=Math.max(max,b[i].h);vmax=Math.max(vmax,b[i].v);
+    const s=m.rows[i].stop;
+    if(Number.isFinite(s)){min=Math.min(min,s);max=Math.max(max,s);}
+  }
+  const pad=(max-min||min*.01)*.135;
+  max+=pad;min-=pad;
+  const y=p=>top+(max-p)*(bottom-top)/(max-min);
+  function stroke(a,b,c,d,color,dash=[],width=1){
+    g.beginPath();g.setLineDash(dash);g.lineWidth=width;g.moveTo(a,b);g.lineTo(c,d);g.strokeStyle=color;g.stroke();g.setLineDash([]);
+  }
+  function text(s,x,y,color=dim,size=12,align='left',bold=false){
+    g.font=(bold?'bold ':'')+size+'px -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif';
+    g.textAlign=align;g.textBaseline='middle';g.fillStyle=color;g.fillText(s,x,y);
+  }
+  function priceTag(p,yp,color){
+    g.fillStyle=color;g.fillRect(right+2,yp-10,W-right-3,20);
+    text(fmt(p),right+39,yp,'#101827',12,'center',true);
+  }
+  const aim=(max-min)/Math.max(4,Math.floor((bottom-top)/51)),mag=10**Math.floor(Math.log10(aim));
+  const step=Math.max(.01,[1,2,2.5,5,10].find(n=>n*mag>=aim)*mag);
+  for(let t=Math.ceil(min/step)*step;t<=max;t+=step){
+    stroke(left,y(t),right,y(t),line);text(fmt(t),right+8,y(t));
+  }
+  const gap=Math.max(1,Math.ceil((W<600?98:122)/dx));
+  for(let i=end-Math.ceil(39/dx);i>=start+Math.ceil(34/dx);i-=gap){
+    stroke(x(i),top,x(i),vb,'#1e2a3c');
+    text(when(b[i].t),x(i),H-15,dim,11,'center');
+  }
+  stroke(right,0,right,vb,line);stroke(left,vb,right,vb,line);
+  text('Объём',right+8,vb-21,dim,11);
+  const body=Math.max(1,Math.min(dx*.74,32));
+  for(let i=start;i<=end;i++){
+    const bar=b[i],u=x(i),col=bar.o<=bar.c?buy:sell;
+    stroke(u,y(bar.h),u,y(bar.l),col);
+    const t=Math.min(y(bar.o),y(bar.c)),ht=Math.max(1,Math.abs(y(bar.o)-y(bar.c)));
+    g.fillStyle=col;g.fillRect(u-body/2,t,body,ht);
+    if(i===last&&m.live&&body>3&&ht>3){
+      g.fillStyle='#151f30';g.fillRect(u-body/2+1,t+1,body-2,ht-2);
+    }
+    const height=Math.max(1,44*bar.v/vmax);
+    g.fillStyle=col+'62';g.fillRect(u-body/2,vb-height,body,height);
+  }
+  // A single path preserves dashes even on small bars.
+  g.beginPath();
+  let connected=false;
+  for(let i=start;i<=end;i++){
+    const row=m.rows[i],s=row.stop;
+    if(!Number.isFinite(s)){connected=false;continue}
+    if(connected&&!row.entry)g.lineTo(x(i),y(s));else g.moveTo(x(i),y(s));
+    g.lineTo(x(i+1),y(s));connected=true;
+  }
+  g.setLineDash([5,3]);g.lineWidth=1.6;g.strokeStyle=accent;g.stroke();g.setLineDash([]);
+  if(end===last){
+    const z=b[last],col=z.c>=z.o?buy:sell;
+    stroke(left,y(z.c),right,y(z.c),col+'9e',[3,4]);
+    priceTag(z.c,y(z.c),col);
+  }
+  function marker(coords,color){
+    g.beginPath();g.moveTo(...coords[0]);for(const point of coords.slice(1))g.lineTo(...point);
+    g.closePath();g.strokeStyle='#0b1019';g.lineWidth=3;g.stroke();g.fillStyle=color;g.fill();
+  }
+  const sz=Math.min(7,Math.max(4,dx));
+  for(let i=start;i<=end;i++){
+    const e=m.rows[i].entry, u=x(i);
+    if(e){
+      const tip=e===1?y(b[i].l)+5:y(b[i].h)-5;
+      marker([[u,tip],[u+sz,tip+sz*1.8*e],[u-sz,tip+sz*1.8*e]],e===1?buy:sell);
+    }
+    for(const ex of m.rows[i].exits){
+      const y0=y(ex.close);
+      marker([[u,y0-sz],[u+sz,y0],[u,y0+sz],[u-sz,y0]],exitColor);
+    }
+  }
+  geom={left,dx,start,end,count,right};
+  const hit=hover&&!drag&&hover.x>=left&&hover.x<=right&&hover.y<vb;
+  const i=hit?Math.min(end,start+Math.floor((hover.x-left)/dx)):end;
+  const bar=b[i],row=m.rows[i],score=m.scores[i];
+  const live=i===last&&m.live;
+  const tag=live?(m.cached||errors[tf]?'Не закрыта на момент снимка':'Текущая свеча'):('Рейтинг '+signed(row.signal));
+  $('info').innerHTML='<span>'+when(bar.t)+'</span>'+
+    ['Откр.','Макс.','Мин.','Закр.'].map((s,j)=>'<span>'+((live&&j===3)?'Цена':s)+' '+fmt(bar['ohlc'[j]])+'</span>').join('')+
+    '<span class="'+(live?'exit':cls(TR.direction(row.signal)))+'">'+tag+'</span>';
+  if(hit){
+    stroke(x(i),0,x(i),vb,'#8092ad',[3,4]);
+    if(hover.y>top&&hover.y<bottom){
+      stroke(left,hover.y,right,hover.y,'#8092ad',[3,4]);
+      priceTag(max-(max-min)*(hover.y-top)/(bottom-top),hover.y,'#bccae0');
+    }
+    const lines=[];
+    if(score)lines.push('Средние '+signed(score.MAs)+' · Осц. '+signed(score.Oscillators));
+    if(row.entry)lines.push('Вход · '+side(row.entry)+' · '+fmt(bar.o));
+    for(const e of row.exits)lines.push(e.why+' · '+fmt(e.close)+(live?' (предв.)':''));
+    if(row.d)lines.push(side(row.d)+' · '+(row.active?'Трейлинг ':'Стоп ')+fmt(row.stop));
+    if(row.order)lines.push('Следующее открытие → '+side(row.order));
+    if(!lines.length)lines.push('Свеча ещё формируется');
+    const tip=$('hover');tip.innerHTML=lines.join('<br>');tip.hidden=false;
+    tip.style.left=Math.max(4,Math.min(W-tip.offsetWidth-4,x(i)<W/2?x(i)+16:x(i)-tip.offsetWidth-16))+'px';
+    tip.style.top=(hover.y<H/2?H-tip.offsetHeight-38:13)+'px';
+  }
+}
+function zoom(scale,fraction=1){
+  if(!geom)return;
+  const v=state[tf],old=geom.count;
+  v.size=Math.min(model[tf].b.length,Math.max(18,Math.min(650,Math.round(old*scale))));
+  v.offset+=Math.round((old-v.size)*(1-fraction));
+  draw();
+}
+$('more').onclick=()=>zoom(.8);$('less').onclick=()=>zoom(1.25);
+$('last').onclick=()=>{hover=null;state[tf].offset=0;draw()};
+canvas.ondblclick=$('last').onclick;
+canvas.addEventListener('wheel',e=>{
+  if(!geom)return;
+  e.preventDefault();
+  if(Math.abs(e.deltaX)>Math.abs(e.deltaY)){
+    state[tf].offset-=Math.sign(e.deltaX)*Math.ceil(Math.abs(e.deltaX)/geom.dx);draw();
+  }else zoom(e.deltaY>0?1.08:1/1.08,Math.max(0,Math.min(1,(e.offsetX-geom.left)/(geom.count*geom.dx))));
+},{passive:false});
+canvas.onpointerdown=e=>{
+  if(!geom)return;
+  canvas.setPointerCapture(e.pointerId);
+  drag={x:e.clientX,offset:state[tf].offset};canvas.style.cursor='grabbing';
+};
+let scheduled=0;
+canvas.onpointermove=e=>{
+  hover={x:e.offsetX,y:e.offsetY};
+  if(drag&&geom)state[tf].offset=drag.offset+Math.round((e.clientX-drag.x)/geom.dx);
+  if(!scheduled)scheduled=requestAnimationFrame(()=>{scheduled=0;draw()});
+};
+canvas.onpointerup=e=>{
+  drag=null;canvas.style.cursor='crosshair';hover={x:e.offsetX,y:e.offsetY};draw();
+};
+canvas.onpointercancel=()=>{drag=null;hover=null;canvas.style.cursor='crosshair';draw()};
+canvas.onpointerleave=e=>{if(!drag&&e.pointerType==='mouse'){hover=null;draw()}};
+window.addEventListener('resize',draw);
+$('refresh').onclick=()=>refresh(true);
+$('group').onchange=()=>{
+  group=$('group').value;save('group',group);
+  for(const k of keys)if(series[k])setSeries(k,series[k]);
+  render();
+};
+document.addEventListener('visibilitychange',()=>{
+  if(!document.hidden){status();if(!loading)refresh();}
+  else {
+    clearTimeout(timer);
+    for(const k of keys)if(series[k])save(k,series[k]);
+  }
+});
+window.addEventListener('online',()=>refresh());
+window.addEventListener('offline',()=>{keys.forEach(k=>errors[k]='Нет сети.');render()});
+for(const k of keys){
+  try{
+    const ds=read(k);
+    if(ds&&TR.validate(ds.b).step===TR.intervals[k])setSeries(k,{...ds,cached:true});
+  }catch{}
+}
+render();refresh();
+setInterval(()=>{if(!document.hidden)status()},8000);
+
+</script>
+</body></html>

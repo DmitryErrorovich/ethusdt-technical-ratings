@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 'use strict';
 const TR=require('./core.js');
-const {entry,binance}=require('./monitor.cjs');
+const {notification,binance}=require('./monitor.cjs');
+const {button}=require('./links.js');
 const {client,groups}=require('./telegram.cjs');
 const quarter=TR.intervals['15m'];
 const topic='eth-watch';
@@ -70,16 +71,19 @@ function consumer({env,built,send,clock=Date.now,query=binance,connect=client,lo
       log('ETHUSDT · проверки запланированы.');
       return;
     }
-    const tell=text=>connect(cfg.token)('sendMessage',{chat_id:cfg.chat,text});
+    const tell=(text,reply_markup)=>connect(cfg.token)('sendMessage',{chat_id:cfg.chat,text,reply_markup});
     if(message?.kind==='ready'){
       if(now-built>=3*3600000)return;
-      await Promise.all(intervals.map(async ([tf])=>{
+      const [closed]=await Promise.all(intervals.map(async ([tf])=>{
         const {ds,tick}=await market(query,tf);
         if(!Number.isFinite(TR.analyze(ds,cfg.group,tick).scores.at(-1)?.[cfg.group])){
           throw Error('Не рассчитан рейтинг '+tf);
         }
+        return ds.b.at(-2).t;
       }));
-      await tell('✅ ETHUSDT · Vercel подключён\nПолучены свечи Binance Spot. Монитор отслеживает 15 мин, 1 ч и 4 ч. '+groups[cfg.group]+'.\nЛокальный монитор можно остановить.');
+      await tell('✅ ETHUSDT · Vercel подключён\nПолучены свечи Binance Spot. Монитор отслеживает 15 мин, 1 ч и 4 ч. '+groups[cfg.group]+'.\nОповещения о входах, выходах и разворотах включены.',
+        {inline_keyboard:[[button('15m',cfg.group,'bar',closed,'Открыть график')]]});
+      log('Самопроверка пройдена · Telegram принял сообщение.');
       return;
     }
     if(message?.kind!=='check')throw Error('Неизвестная задача.');
@@ -91,9 +95,9 @@ function consumer({env,built,send,clock=Date.now,query=binance,connect=client,lo
     if(!result)return;
     const {ds,tick}=result;
     const m=TR.analyze(ds,cfg.group,tick);
-    const signal=entry(tf,m,t-TR.intervals[tf],cfg.group,tick,'Europe/Bucharest');
+    const signal=notification(tf,m,t-TR.intervals[tf],cfg.group,tick,'Europe/Bucharest');
     if(signal&&clock()-t<quarter){
-      await tell(signal.text);
+      await tell(signal.text,signal.reply_markup);
       log(tf+' · сигнал отправлен');
     }else log(tf+' · проверено');
   };

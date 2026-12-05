@@ -53,6 +53,10 @@ html[data-cloud] .onlyLocal,html:not([data-cloud]) .onlyCloud{display:none}
 .legend strong{font-size:15px;margin-right:4px}
 .info{color:var(--dim);font-size:12px;min-height:34px;padding:0 20px 8px;gap:4px 15px}
 .info span{white-space:nowrap}
+#signalBox{margin:3px 10px 10px;display:flex;align-items:center;gap:8px;padding:5px 10px;border-radius:8px;color:#fdcc77;background:#332d28;font-size:13px}
+#signalTitle{flex:1;font-weight:550}
+#signalBox button{color:inherit;background:transparent;border-color:#665139;white-space:nowrap;padding:4px 9px}
+#signalClose{font-size:18px;line-height:1.2}
 #stage{position:relative}
 canvas{display:block;width:100%;height:clamp(350px,51vh,730px);touch-action:pan-y;cursor:crosshair}
 #cover{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--dim);padding:28px}
@@ -99,19 +103,26 @@ details{margin-top:16px;line-height:1.65}summary{cursor:pointer;width:fit-conten
 <div class="legend"><strong id="symbol"></strong><span class="buy">▲ Лонг</span><span class="sell">▼ Шорт</span><span class="exit">◆ Выход</span><span style="color:var(--sel)">┄ Стоп</span></div>
 <div class="tools"><button id="less" aria-label="Отдалить">−</button><button id="more" aria-label="Приблизить">＋</button><button id="last">К последней →</button></div>
 </div>
+<div id="signalBox" hidden>
+  <span id="signalTitle"></span>
+  <button id="signalBack" hidden>К свече</button>
+  <button id="signalClose" title="Убрать подсветку" aria-label="Убрать подсветку">×</button>
+</div>
 <div class="info" id="info"></div>
 <div id="stage"><canvas id="chart" aria-label="Свечи ETHUSDT, входы и выходы стратегии"></canvas><div id="cover">Загружаю свечи Binance…</div><div id="hover" hidden></div></div>
 <div class="foot"><div id="status"></div><small id="event"></small></div>
 </section>
 <div class="caption" id="note"></div>
 <details id="tgGuide"><summary>Оповещения в Telegram</summary>
+<p>Бот сообщает о входах, разворотах и выходах. Стоп и трейлинг подтверждаются после закрытия свечи, поэтому на интервале 4 часа ожидание может занять до 4 часов. Процент — результат виртуальной позиции без комиссии. Длительность выхода по стопу указана диапазоном, так как время внутри свечи неизвестно.</p>
+<p>«Открыть сигнал» ведёт на сайт и подсвечивает свечу исполнения. Время на графике — начало свечи. Если на следующем открытии был новый вход, в сообщении будут две кнопки. «К последней» возвращает график к текущей цене.</p>
 <div class="onlyCloud">
 <p>Для владельца проекта. В Vercel открой Settings → Environment Variables и задай для Production <code>TELEGRAM_BOT_TOKEN</code> и <code>TELEGRAM_CHAT_ID</code>. После этого выполни Redeploy. Монитор отдельно проверяет 15 минут, 1 час и 4 часа. Компьютер и браузер можно выключить.</p>
 <p>Название группы на кнопке показывает настройки при сборке. Доставку можно проверить по тестовому сообщению после деплоя. Выбор группы в браузере не меняет настройки бота. Оповещения получает только владелец настроенного чата. Сигналы старше 15 минут пропускаются.</p>
 </div>
 <div class="onlyLocal">
 <p>Монитор запускается отдельно от HTML. Создай личного бота командой <code>/newbot</code> у <a href="https://t.me/BotFather" target="_blank" rel="noreferrer">@BotFather</a>. В папке <a href="https://github.com/DmitryErrorovich/ethusdt-technical-ratings" target="_blank" rel="noreferrer">проекта</a> запусти <code>node start.cjs --telegram</code> (Node.js 20+). Введи токен только в скрытый запрос в терминале, выбери группу, открой выданную ссылку и нажми Start. Подтверди свой чат. Бот отправит пробное сообщение.</p>
-<p>Пока компьютер включён, не спит и команда работает, бот сообщает о новых входах и разворотах на 15 мин, 1 ч и 4 ч. Следить за вкладкой не обязательно. Переключение группы на графике не меняет группу бота. Для перенастройки останови сервер сочетанием Ctrl+C и запусти <code>node start.cjs --setup</code>.</p>
+<p>Пока компьютер включён, не спит и команда работает, бот сообщает о входах, выходах и разворотах на 15 мин, 1 ч и 4 ч. Следить за вкладкой не обязательно. Переключение группы на графике не меняет группу бота. Для перенастройки останови сервер сочетанием Ctrl+C и запусти <code>node start.cjs --setup</code>.</p>
 <p>Статус монитора виден только на <a href="http://127.0.0.1:8765" target="_blank" rel="noreferrer">странице локального сервера</a>. «3 из 3» означает свежие данные на всех интервалах. При ошибках смотри терминал. История при первом запуске и сигналы старше 15 минут не рассылаются.</p>
 </div></details>
 <details><summary>Как читать график</summary>

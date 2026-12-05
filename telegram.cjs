@@ -113,7 +113,7 @@ async function setup(db,reset=false,prompt=ask,connect=client) {
   const yes=await prompt('Это твой чат '+name+' (ID '+chat.id+')? Отправить тест и включить сигналы? [y/N] → ');
   if (!['y','yes','да'].includes(yes.toLowerCase())) throw Error('Привязка отменена.');
   await tg('sendMessage',{chat_id:chat.id,text:
-    '✅ Тест связи · ETHUSDT · Binance Spot\nИнтервалы 15 мин, 1 ч и 4 ч. '+groups[group]+'.\nНовые виртуальные входы и развороты поступают, пока на компьютере работает монитор.'});
+    '✅ Тест связи · ETHUSDT · Binance Spot\nИнтервалы 15 мин, 1 ч и 4 ч. '+groups[group]+'.\nВиртуальные входы, выходы и развороты поступают, пока на компьютере работает монитор.'});
   const config={token,chat:chat.id,group,id:randomBytes(12).toString('hex')};
   db.write('telegram.json',config);
   return config;

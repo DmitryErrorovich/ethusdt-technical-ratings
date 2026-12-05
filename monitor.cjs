@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 'use strict';
 const TR = require('./core.js');
+const {button}=require('./links.js');
 const {groups} = require('./telegram.cjs');
 const labels={'15m':'15 мин','1h':'1 час','4h':'4 часа'};
 const keys=Object.keys(labels);
@@ -25,6 +26,49 @@ function entry(tf,m,previous,group,tick,timeZone) {
     'Цена открытия '+price(open)+' USDT',
     'Начальный стоп '+price(stop)+' USDT'].join('\n');
   return {t,text};
+}
+
+function duration(ms) {
+  const minutes=Math.round(ms/60000);
+  return [Math.floor(minutes/1440)+' д',Math.floor(minutes%1440/60)+' ч',minutes%60+' мин']
+    .filter(x=>!x.startsWith('0 ')).join(' ')||'0 мин';
+}
+
+function exitText(tf,m,trade,timeZone) {
+  const t=m.b[trade.end].t,elapsed=t-m.b[trade.start].t;
+  const reversal=trade.why==='Разворот';
+  // OHLC gives a window, not the exact time the stop was hit.
+  const span=reversal?duration(elapsed):duration(elapsed)+' — '+duration(elapsed+TR.intervals[tf]);
+  const pct=(trade.close-trade.open)/trade.open*trade.d*100;
+  const result=(pct>0?'+':'')+price(pct)+'%';
+  return ['◆ ВЫХОД ИЗ '+(trade.d>0?'ЛОНГА':'ШОРТА')+' · ETHUSDT · '+labels[tf],
+    trade.why+' · симуляция Binance Spot',
+    (reversal?'Время выхода ':'Открытие свечи выхода ')+stamp(t,timeZone),
+    'Вход '+price(trade.open)+' → выход '+price(trade.close)+' USDT',
+    'Результат позиции '+result+' без комиссии',
+    'Длительность '+span].join('\n');
+}
+
+// One notification per open. Stops on the previous bar become final now;
+// reversals fill on the new open and must not be announced again next time.
+function notification(tf,m,previous,group,tick,timeZone){
+  const i=m.b.length-1, t=m.b[i].t;
+  if(i<1||!m.live||previous==null||previous>=t||m.updated-t>=maxDelay)return null;
+  const opened=entry(tf,m,previous,group,tick,timeZone);
+  const parts=[],buttons=[];
+  for(const trade of m.rows[i-1].exits){
+    if(trade.why==='Разворот')continue;
+    parts.push(exitText(tf,m,trade,timeZone));
+    buttons.push(button(tf,group,trade.why==='Стоп'?'stop':'trail',
+      m.b[i-1].t,opened?'Открыть выход':undefined));
+  }
+  if(opened){
+    const reversal=m.rows[i].exits.find(trade=>trade.why==='Разворот');
+    if(reversal)parts.push(exitText(tf,m,reversal,timeZone));
+    parts.push(opened.text);
+    buttons.push(button(tf,group,m.rows[i].entry>0?'long':'short',t));
+  }
+  return parts.length?{t,text:parts.join('\n\n'),reply_markup:{inline_keyboard:[buttons]}}:null;
 }
 
 async function binance(name,params={}) {
@@ -64,9 +108,9 @@ function monitor({db,config,tg,query=binance,log=console.log,clock=Date.now}) {
     } catch(e){reload[tf]=true;throw e}
     const t=ds.b.at(-1).t;
     if(!old||t>last){
-      const ev=old?entry(tf,TR.analyze(ds,group,tick),last,group,tick):null;
+      const ev=old?notification(tf,TR.analyze(ds,group,tick),last,group,tick):null;
       persist(tf,{id:config.id,ds,pending:ev});
-      if (!old)log(labels[tf]+' · монитор готов. Ожидаю следующий вход.');
+      if (!old)log(labels[tf]+' · монитор готов. Ожидаю следующий сигнал.');
     }else frames[tf].ds=ds;
     latest[tf]={...ds,received:clock()};
     delete reload[tf];delete errors[tf];
@@ -104,7 +148,7 @@ function monitor({db,config,tg,query=binance,log=console.log,clock=Date.now}) {
       }
       if(clock()<nextSend)continue;
       try{
-        await tg('sendMessage',{chat_id:config.chat,text:event.text});
+        await tg('sendMessage',{chat_id:config.chat,text:event.text,reply_markup:event.reply_markup});
       }catch(e){
         if(sendError!==e.message)log(e.message);
         sendError=e.message;
@@ -124,4 +168,4 @@ function monitor({db,config,tg,query=binance,log=console.log,clock=Date.now}) {
   }
   return {cycle,snapshot};
 }
-module.exports={entry,monitor,binance};
+module.exports={entry,notification,monitor,binance};

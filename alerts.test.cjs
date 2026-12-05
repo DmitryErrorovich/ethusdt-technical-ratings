@@ -32,6 +32,7 @@ function fixture(){
   env.tg=async (method,data)=>{
     if(env.fail)throw Object.assign(Error('Retry later'),{wait:60000});
     a.equal(method,'sendMessage');a.equal(data.chat_id,config.chat);
+    a.equal(data.reply_markup.inline_keyboard[0].at(-1).text,'Открыть сигнал');
     sent.push(data.text);
   };
   env.start=()=>monitor({...env,clock:()=>env.now,log(){}});
@@ -128,4 +129,21 @@ test('Confirmation required for pairing and test message; saved settings are reu
   a.equal(count,1);a.equal(saved.group,'All');a.equal(saved.chat,7);
   a.deepEqual(await setup(db),saved);
   if(process.platform!=='win32')a.equal(fs.statSync(path.join(folder,'telegram.json')).mode&0o777,0o600);
+});
+test('Local stop waits for candle confirmation, then survives a restart without resend',async()=>{
+  const env=fixture(),query=env.query;
+  env.query=async(name,p)=>{
+    const result=await query(name,p);
+    if(name==='klines'&&p.interval==='15m'){
+      const candle=result.find(row=>row[0]===t);
+      if(candle)candle[3]=90;
+    }
+    return result;
+  };
+  const m=env.start();
+  await m.cycle();env.now=t+1000;await m.cycle();
+  a.doesNotMatch(env.sent.join(''),/ВЫХОД/);
+  env.now+=900000;await m.cycle();
+  a.match(env.sent[3],/ВЫХОД ИЗ ЛОНГА/);
+  await env.start().cycle();a.equal(env.sent.length,4);
 });

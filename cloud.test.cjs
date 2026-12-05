@@ -18,6 +18,9 @@ function fixture(){
       return async (op,p)=>{
         a.equal(op,'sendMessage');
         a.equal(p.chat_id,Number(env.TELEGRAM_CHAT_ID));
+        const keyboard=p.reply_markup.inline_keyboard[0];
+        a.ok(!JSON.stringify(keyboard).includes(env.TELEGRAM_CHAT_ID));
+        a.equal(keyboard.at(-1).text,p.text.startsWith('✅')?'Открыть график':'Открыть сигнал');
         sent.push(p.text);
       };
     },

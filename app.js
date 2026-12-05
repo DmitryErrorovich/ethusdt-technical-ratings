@@ -13,8 +13,10 @@ const cls=d=>d>0?'buy':d<0?'sell':'flat';
 const label=x=>!Number.isFinite(x)?'Нет рейтинга':x>.5?'Сильная покупка':x>.1?'Покупка':x<-.5?'Сильная продажа':x<-.1?'Продажа':'Нейтрально';
 function save(k,v){try{localStorage.setItem('eth3_'+k,JSON.stringify(v))}catch{}}
 function read(k){try{return JSON.parse(localStorage.getItem('eth3_'+k))}catch{return null}}
+let pin=SignalLink.parse(location.hash,TR.intervals),recenter=!!pin;
 let tf=keys.includes(read('tf'))?read('tf'):'15m';
 let group=['All','MAs','Oscillators'].includes(read('group'))?read('group'):'All';
+if(pin){tf=pin.tf;group=pin.group}
 let tick=Number(read('tick'))||0.01;
 $('group').value=group;
 const state=Object.fromEntries(keys.map(k=>[k,{size:innerWidth<640?45:122,offset:0}]));
@@ -161,7 +163,7 @@ for(const key of keys){
   const button=document.createElement('button');
   button.className='frame';
   button.id=key;
-  button.onclick=()=>{tf=key;save('tf',key);hover=null;drag=null;render()};
+  button.onclick=()=>{if(key!==tf)clearPin();tf=key;save('tf',key);hover=null;drag=null;render()};
   $('frames').append(button);
 }
 function render(){
@@ -196,10 +198,38 @@ function render(){
       row.order?'<span>На открытии → '+side(row.order)+'</span>':'')+'</div>';
   const tr=m.trades.at(-1);
   $('event').textContent=tr?'Последний выход · '+tr.why+' · '+when(m.b[tr.end].t)+
-    (m.live&&tr.end===m.b.length-1?' · предварительно':''):'';
+    (m.live&&tr.end===m.b.length-1&&tr.why!=='Разворот'?' · предварительно':''):'';
   $('note').textContent='Время '+Intl.DateTimeFormat().resolvedOptions().timeZone+
     ' · Рейтинг по закрытым свечам · На текущей свече выход предварительный · Перетащи график для просмотра истории.';
   draw();
+}
+function clearPin(){
+  if(!pin)return;
+  pin=null;
+  try{window.history.replaceState(null,'',location.pathname+location.search)}catch{}
+}
+function focusIndex(m,v){
+  $('signalBox').hidden=!pin;
+  if(!pin)return -1;
+  const kind=pin.kind;
+  const prefix=SignalLink.titles[kind]+' · '+when(pin.t);
+  const i=m?(pin.t-m.b[0].t)/TR.intervals[tf]:-1;
+  if(!m||m.b[i]?.t!==pin.t){
+    $('signalBack').hidden=true;
+    const loading=!m||pin.t>m.b.at(-1).t;
+    $('signalTitle').textContent=prefix+(loading?' · ожидаем свечу':' · свеча вне доступной истории');
+    return -1;
+  }
+  const row=m.rows[i],why={stop:'Стоп',trail:'Трейлинг'}[kind];
+  const price=why?row.exits.find(ex=>ex.why===why)?.close:
+    row.entry===(kind==='long'?1:-1)?m.b[i].o:null;
+  const detail=kind==='bar'?'':price!=null?' · '+fmt(price)+' USDT':' · отметки нет в текущем расчёте';
+  $('signalTitle').textContent=prefix+detail;
+  if(recenter){
+    v.offset=m.b.length-1-i-Math.floor(v.size/2);
+    recenter=false;
+  }
+  return i;
 }
 function draw(){
   const m=model[tf],v=state[tf],W=canvas.clientWidth,H=canvas.clientHeight,ratio=devicePixelRatio||1;
@@ -209,12 +239,15 @@ function draw(){
   const g=ctx;
   g.setTransform(ratio,0,0,ratio,0,0);g.clearRect(0,0,W,H);
   $('hover').hidden=true;
+  const focus=focusIndex(m,v);
   if(!m||!W){geom=null;return;}
   const b=m.b,last=b.length-1,left=11,right=W-79,top=10,bottom=H-91,vb=H-32;
   const count=Math.min(v.size,b.length);
   v.offset=Math.min(b.length-count,Math.max(0,Math.round(v.offset)));
   const end=last-v.offset, start=end-count+1, dx=(right-left)/(count+3);
   const x=i=>left+(i-start+.5)*dx;
+  const pinned=focus>=start&&focus<=end;
+  $('signalBack').hidden=focus<0||pinned;
   let min=Infinity,max=-Infinity,vmax=1;
   for(let i=start;i<=end;i++){
     min=Math.min(min,b[i].l);max=Math.max(max,b[i].h);vmax=Math.max(vmax,b[i].v);
@@ -243,10 +276,19 @@ function draw(){
   const gap=Math.max(1,Math.ceil((W<600?98:122)/dx));
   for(let i=end-Math.ceil(39/dx);i>=start+Math.ceil(34/dx);i-=gap){
     stroke(x(i),top,x(i),vb,'#1e2a3c');
-    text(when(b[i].t),x(i),H-15,dim,11,'center');
+    if(!pinned || Math.abs(x(i)-Math.max(left+44,Math.min(x(focus),right-44)))>88)
+      text(when(b[i].t),x(i),H-15,dim,11,'center');
   }
   stroke(right,0,right,vb,line);stroke(left,vb,right,vb,line);
   text('Объём',right+8,vb-21,dim,11);
+  if(pinned){
+    const u=x(focus),width=Math.max(8,dx);
+    g.fillStyle=exitColor+'30';g.fillRect(u-width/2,top,width,vb-top);
+    stroke(u,top,u,vb,exitColor,[2,4]);
+    const mid=Math.max(left+44,Math.min(u,right-44));
+    g.fillStyle=exitColor;g.fillRect(mid-44,H-27,88,23);
+    text(when(pin.t),mid,H-15,'#151c26',11,'center',true);
+  }
   const body=Math.max(1,Math.min(dx*.74,32));
   for(let i=start;i<=end;i++){
     const bar=b[i],u=x(i),col=bar.o<=bar.c?buy:sell;
@@ -292,7 +334,7 @@ function draw(){
   }
   geom={left,dx,start,end,count,right};
   const hit=hover&&!drag&&hover.x>=left&&hover.x<=right&&hover.y<vb;
-  const i=hit?Math.min(end,start+Math.floor((hover.x-left)/dx)):end;
+  const i=hit?Math.min(end,start+Math.floor((hover.x-left)/dx)):pinned?focus:end;
   const bar=b[i],row=m.rows[i],score=m.scores[i];
   const live=i===last&&m.live;
   const tag=live?(m.cached||errors[tf]?'Не закрыта на момент снимка':'Текущая свеча'):('Рейтинг '+signed(row.signal));
@@ -308,7 +350,7 @@ function draw(){
     const lines=[];
     if(score)lines.push('Средние '+signed(score.MAs)+' · Осц. '+signed(score.Oscillators));
     if(row.entry)lines.push('Вход · '+side(row.entry)+' · '+fmt(bar.o));
-    for(const e of row.exits)lines.push(e.why+' · '+fmt(e.close)+(live?' (предв.)':''));
+    for(const e of row.exits)lines.push(e.why+' · '+fmt(e.close)+(live&&e.why!=='Разворот'?' (предв.)':''));
     if(row.d)lines.push(side(row.d)+' · '+(row.active?'Трейлинг ':'Стоп ')+fmt(row.stop));
     if(row.order)lines.push('Следующее открытие → '+side(row.order));
     if(!lines.length)lines.push('Свеча ещё формируется');
@@ -325,7 +367,9 @@ function zoom(scale,fraction=1){
   draw();
 }
 $('more').onclick=()=>zoom(.8);$('less').onclick=()=>zoom(1.25);
-$('last').onclick=()=>{hover=null;state[tf].offset=0;draw()};
+$('signalBack').onclick=()=>{hover=null;recenter=true;draw()};
+$('signalClose').onclick=()=>{clearPin();draw()};
+$('last').onclick=()=>{clearPin();hover=null;state[tf].offset=0;draw()};
 canvas.ondblclick=$('last').onclick;
 canvas.addEventListener('wheel',e=>{
   if(!geom)return;
@@ -351,9 +395,22 @@ canvas.onpointerup=e=>{
 canvas.onpointercancel=()=>{drag=null;hover=null;canvas.style.cursor='crosshair';draw()};
 canvas.onpointerleave=e=>{if(!drag&&e.pointerType==='mouse'){hover=null;draw()}};
 window.addEventListener('resize',draw);
+window.addEventListener('hashchange',()=>{
+  pin=SignalLink.parse(location.hash,TR.intervals);
+  hover=null;drag=null;
+  if(pin){
+    tf=pin.tf;recenter=true;
+    if(group!==pin.group){
+      group=pin.group;
+      $('group').value=group;
+      for(const k of keys)if(series[k])setSeries(k,series[k]);
+    }
+  }
+  render();
+});
 $('refresh').onclick=()=>refresh(true);
 $('group').onchange=()=>{
-  group=$('group').value;save('group',group);
+  clearPin();group=$('group').value;save('group',group);
   for(const k of keys)if(series[k])setSeries(k,series[k]);
   render();
 };

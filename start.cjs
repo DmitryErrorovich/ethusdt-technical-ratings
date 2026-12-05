@@ -1,5 +1,5 @@
 // Optional local viewer if the browser restricts cross-origin file requests.
-// Node.js 20+, no packages. Binds to loopback and forwards only ETHUSDT public quotes.
+// Node.js 20+, no packages. Loopback proxy for ETHUSDT and BTCUSDT public quotes.
 const http=require('node:http');
 const fs=require('node:fs');
 const {execFile}=require('node:child_process');
@@ -27,7 +27,11 @@ const server=http.createServer(async(req,res)=>{
     if(!['/api/v3/klines','/api/v3/time','/api/v3/exchangeInfo'].includes(pathname))return reject(404);
     if(req.headers['sec-fetch-site']==='cross-site')return reject(403);
     const args=new URLSearchParams();
-    if(!pathname.endsWith('/time'))args.set('symbol','ETHUSDT');
+    if(!pathname.endsWith('/time')){
+      const symbol=q.get('symbol')||'ETHUSDT';
+      if(!['ETHUSDT','BTCUSDT'].includes(symbol))return reject(400);
+      args.set('symbol',symbol);
+    }
     if(pathname.endsWith('klines')){
       const interval=q.get('interval'),limit=Number(q.get('limit')),endTime=Number(q.get('endTime'));
       if(!['15m','1h','4h'].includes(interval)||!Number.isInteger(limit)||limit<1||limit>1000||

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 'use strict';
 const $=id=>document.getElementById(id), canvas=$('chart'),ctx=canvas.getContext('2d');
-const frames={'15m':'15 мин','1h':'1 час','4h':'4 часа'},keys=Object.keys(frames),series={},model={};
+const frames={'15m':'15 мин','1h':'1 час','4h':'4 часа'},keys=Object.keys(frames);
 const buy='#54dfb6',sell='#ff8694',exitColor='#fdcc77',line='#26344a',dim='#a0b0c8',accent='#aaa3ff';
 const fmt=(x,n=2)=>Number.isFinite(x)?x.toLocaleString('ru-RU',{maximumFractionDigits:n,minimumFractionDigits:n}):'—';
 const signed=(x,n=3)=>(x>0?'+':'')+fmt(x,n);
@@ -19,8 +19,12 @@ let group=['All','MAs','Oscillators'].includes(read('group'))?read('group'):'All
 if(pin){tf=pin.tf;group=pin.group}
 let tick=Number(read('tick'))||0.01;
 $('group').value=group;
-const state=Object.fromEntries(keys.map(k=>[k,{size:innerWidth<640?45:122,offset:0}]));
-let hover=null,drag=null,geom=null,loading=false,timer,lastUpdate=0,errors={},meta=false,lastPoll=0,rateUntil=0;
+function makeMarket(symbol,prefix){
+  const state=Object.fromEntries(keys.map(k=>[k,{size:innerWidth<640?45:122,offset:0}]));
+  return {symbol,prefix,state,series:{},model:{},errors:{},lastUpdate:0,loading:false};
+}
+const eth=makeMarket('ETHUSDT',''),btc=makeMarket('BTCUSDT','btc_');
+let market=eth,hover=null,drag=null,geom=null,timer,meta=false,rateUntil=0;
 const local=location.origin==='http://127.0.0.1:8765';
 const hosted=document.documentElement?.dataset.cloud;
 const hosts=local?['']:['https://data-api.binance.vision','https://api.binance.com'];
@@ -45,13 +49,14 @@ async function query(endpoint,params={}){
     } finally { clearTimeout(timeout) }
   }
 }
-function setSeries(k,ds){
+function setSeries(market,k,ds){
+  const {series,model,state}=market;
   // Both the Vercel worker and the hosted chart use the most recent 3000 bars.
   if(hosted&&ds.b.length>3000)ds.b=ds.b.slice(-3000);
   const old=series[k],v=state[k];
   if(old&&v.offset>0) v.offset+=(ds.b.at(-1).t-old.b.at(-1).t)/TR.intervals[k];
   series[k]=ds;
-  model[k]=TR.analyze(ds,group,tick);
+  model[k]=market===eth?TR.analyze(ds,group,tick):ds;
 }
 let monitorGroup=null, tgLabel='', tgColor='flat';
 function badge(){
@@ -81,21 +86,21 @@ async function shared(force){
   monitorGroup=m?.group||null;
   if(!m){tgLabel='выключен';tgColor='flat';return false}
   if(m.tick)tick=m.tick;
-  errors=m.errors;
+  const errors=eth.errors=m.errors;
   let ready=0;
   for(const k of keys){
-    const ds=m.series[k],prev=series[k];
+    const ds=m.series[k],prev=eth.series[k];
     if(!ds||errors[k])continue;
     if(Date.now()-ds.received>75000){
       errors[k]='Монитор давно не обновлял котировки.';continue;
     }
     if(force||prev?.cached||ds.received!==prev?.received){
-      setSeries(k,ds);
+      setSeries(eth,k,ds);
       if(force||!prev||prev.cached||ds.b.at(-1).t!==prev.b.at(-1).t)save(k,ds);
     }
     ready++;
   }
-  if(ready)lastUpdate=Date.now();
+  if(ready)eth.lastUpdate=Date.now();
   const name={All:'все',MAs:'средние',Oscillators:'осцилляторы'}[monitorGroup];
   tgColor=m.sendError||Object.keys(errors).length?'exit':ready===3?'buy':'flat';
   tgLabel=m.sendError?'ошибка доставки':ready+' из 3 · '+name;
@@ -104,14 +109,16 @@ async function shared(force){
 }
 async function refresh(force=false){
   clearTimeout(timer);
-  if(loading)return;
+  // Capture the pair once. Late responses can only update their own history.
+  const target=market;
+  if(target.loading)return;
   if(Date.now()<rateUntil){timer=setTimeout(refresh,Math.min(180000,rateUntil-Date.now()+100));return;}
   if(document.hidden&&!force)return;
-  loading=true;
+  target.loading=true;
   $('refresh').disabled=true;
   try{
-    if(local&&await shared(force))return;
-    if(!meta){
+    if(target===eth&&local&&await shared(force))return;
+    if(target===eth&&!meta){
       const data=await query('exchangeInfo',{symbol:'ETHUSDT'});
       const value=+data.symbols?.find(s=>s.symbol==='ETHUSDT')?.filters.find(f=>f.filterType==='PRICE_FILTER')?.tickSize;
       if(!(value>0))throw Error("Не удалось получить шаг цены ETHUSDT.");
@@ -119,31 +126,35 @@ async function refresh(force=false){
     }
     const now=+(await query('time')).serverTime;
     if(!(now>0))throw Error("Не удалось получить время Binance.");
+    // Reuse candle validation and pagination without changing the ETH worker.
+    const quotes=(endpoint,args)=>query(endpoint,{...args,symbol:target.symbol});
     await Promise.all(keys.map(async k=>{
       try {
-        const prev=series[k];
-        const ds=await TR.sync(query,k,force&&errors[k]?null:prev,now);
-        setSeries(k,ds);
-        if(!prev||prev.b.at(-1).t!==ds.b.at(-1).t||!lastUpdate||force)save(k,ds);
-        delete errors[k];
-        lastUpdate=Date.now();
-        render();
-      }catch(e){errors[k]=e.message;}
+        const prev=target.series[k];
+        const ds=await TR.sync(quotes,k,force&&target.errors[k]?null:prev,now);
+        setSeries(target,k,ds);
+        if(!prev||prev.b.at(-1).t!==ds.b.at(-1).t||!target.lastUpdate||force)save(target.prefix+k,ds);
+        delete target.errors[k];
+        target.lastUpdate=Date.now();
+        if(market===target)render();
+      }catch(e){target.errors[k]=e.message;}
     }));
   }catch(e){
-    for(const k of keys)errors[k]=e.message;
-    if(local){tgLabel='нет связи';tgColor='exit'}
+    for(const k of keys)target.errors[k]=e.message;
+    if(local&&target===eth){tgLabel='нет связи';tgColor='exit'}
   }
   finally{
-    loading=false;
-    lastPoll=Date.now();
-    $('refresh').disabled=false;
-    render();
-    if(!document.hidden)timer=setTimeout(refresh,monitorGroup?5000:Object.keys(errors).length?60000:15000);
+    target.loading=false;
+    if(market===target){
+      render();
+      if(!document.hidden)timer=setTimeout(refresh,target===eth&&monitorGroup?5000:Object.keys(target.errors).length?60000:15000);
+    }
   }
 }
 function status(){
-  badge();
+  if(market===eth)badge();
+  $('refresh').disabled=market.loading;
+  const {series,errors,lastUpdate}=market;
   const ds=series[tf],conn=$('connection'),failed=keys.filter(k=>errors[k]);
   const current=!!ds && !errors[tf] && lastUpdate && Date.now()-lastUpdate<45000 && !ds.cached;
   conn.className='conn '+(current?'buy':ds||failed.length?'exit':'flat');
@@ -163,15 +174,15 @@ for(const key of keys){
   const button=document.createElement('button');
   button.className='frame';
   button.id=key;
-  button.onclick=()=>{if(key!==tf)clearPin();tf=key;save('tf',key);hover=null;drag=null;render()};
+  button.onclick=()=>{if(key!==tf)clearPin();tf=key;if(market===eth)save('tf',key);hover=null;drag=null;render()};
   $('frames').append(button);
 }
 let typesEnabled=false, comparison=null;
 const pctText=p=>p==null?'—':signed(p,2)+'%';
 function compareEntries(){
-  const m=model[tf];
   comparison=null;
-  if(!typesEnabled)return;
+  if(!typesEnabled||market!==eth)return;
+  const m=eth.model[tf];
   $('statsRows').innerHTML='';
   $('sampleNote').textContent='';
   if(!m){$('statsPeriod').textContent='Нет свечей для сравнения';return}
@@ -203,10 +214,13 @@ $('statsSide').onchange=()=>{compareEntries();draw()};
 function render(){
   status();
   compareEntries();
+  const {model,errors}=market;
   for(const k of keys){
-    const el=$(k),m=model[k],s=m?.scores.at(-1),x=s?.[group]??NaN;
-    const color=cls(Math.abs(x)>.1?x:0),width=Math.abs(x||0)*50;
+    const el=$(k);
     el.setAttribute('aria-pressed',k===tf);
+    if(market===btc){el.textContent=frames[k];continue}
+    const m=model[k],s=m?.scores.at(-1),x=s?.[group]??NaN;
+    const color=cls(Math.abs(x)>.1?x:0),width=Math.abs(x||0)*50;
     el.innerHTML='<div class="line"><b>'+frames[k]+'</b><span class="score '+color+'">'+signed(x)+'</span></div>'+
       '<div class="meter"><i style="left:25%"></i><i style="left:50%"></i><i style="left:75%"></i>'+
       '<em class="'+color+'" style="left:'+(x<0?50-width:50)+'%;width:'+width+'%"></em></div>'+
@@ -214,7 +228,7 @@ function render(){
       (s?(errors[k]||m.cached?'Архив · ':'')+when(s.t+TR.intervals[k]):'—')+'</small></div>';
   }
   const m=model[tf];
-  $('symbol').textContent='ETHUSDT · '+frames[tf];
+  $('symbol').textContent=market.symbol+' · '+frames[tf];
   $('price').textContent=fmt(m?.b.at(-1).c);
   const ref=model['15m'];
   const pc=ref&&m&&Math.abs(m.updated-ref.updated)<30000?ref.b.at(-97)?.c:null;
@@ -223,6 +237,11 @@ function render(){
   $('change').textContent=pc?signed(change,2)+'% · 24 ч':'';
   if(!m){
     for(const id of ['info','event','status','note'])$(id).textContent='';
+    draw();return;
+  }
+  if(market===btc){
+    $('note').textContent='Время '+Intl.DateTimeFormat().resolvedOptions().timeZone+
+      ' · Свечи и объём BTC · Перетащи график для просмотра истории.';
     draw();return;
   }
   const row=m.rows.at(-1),pos=m.pos;
@@ -267,7 +286,7 @@ function focusIndex(m,v){
   return i;
 }
 function draw(){
-  const m=model[tf],v=state[tf],W=canvas.clientWidth,H=canvas.clientHeight,ratio=devicePixelRatio||1;
+  const m=market.model[tf],v=market.state[tf],W=canvas.clientWidth,H=canvas.clientHeight,ratio=devicePixelRatio||1;
   if(canvas.width!==Math.round(W*ratio)||canvas.height!==Math.round(H*ratio)){
     canvas.width=Math.round(W*ratio);canvas.height=Math.round(H*ratio);
   }
@@ -286,7 +305,7 @@ function draw(){
   let min=Infinity,max=-Infinity,vmax=1;
   for(let i=start;i<=end;i++){
     min=Math.min(min,b[i].l);max=Math.max(max,b[i].h);vmax=Math.max(vmax,b[i].v);
-    const s=m.rows[i].stop;
+    const s=m.rows?.[i].stop;
     if(Number.isFinite(s)){min=Math.min(min,s);max=Math.max(max,s);}
   }
   const pad=(max-min||min*.01)*.135;
@@ -336,16 +355,18 @@ function draw(){
     const height=Math.max(1,44*bar.v/vmax);
     g.fillStyle=col+'62';g.fillRect(u-body/2,vb-height,body,height);
   }
-  // A single path preserves dashes even on small bars.
-  g.beginPath();
-  let connected=false;
-  for(let i=start;i<=end;i++){
-    const row=m.rows[i],s=row.stop;
-    if(!Number.isFinite(s)){connected=false;continue}
-    if(connected&&!row.entry)g.lineTo(x(i),y(s));else g.moveTo(x(i),y(s));
-    g.lineTo(x(i+1),y(s));connected=true;
+  if(market===eth){
+    // A single path preserves dashes even on small bars.
+    g.beginPath();
+    let connected=false;
+    for(let i=start;i<=end;i++){
+      const row=m.rows[i],s=row.stop;
+      if(!Number.isFinite(s)){connected=false;continue}
+      if(connected&&!row.entry)g.lineTo(x(i),y(s));else g.moveTo(x(i),y(s));
+      g.lineTo(x(i+1),y(s));connected=true;
+    }
+    g.setLineDash([5,3]);g.lineWidth=1.6;g.strokeStyle=accent;g.stroke();g.setLineDash([]);
   }
-  g.setLineDash([5,3]);g.lineWidth=1.6;g.strokeStyle=accent;g.stroke();g.setLineDash([]);
   if(end===last){
     const z=b[last],col=z.c>=z.o?buy:sell;
     stroke(left,y(z.c),right,y(z.c),col+'9e',[3,4]);
@@ -357,7 +378,7 @@ function draw(){
   }
   const sz=Math.min(7,Math.max(4,dx));
   let lastTypeX=-Infinity;
-  for(let i=start;i<=end;i++){
+  if(market===eth)for(let i=start;i<=end;i++){
     const e=m.rows[i].entry, u=x(i);
     if(e){
       const tip=e===1?y(b[i].l)+5:y(b[i].h)-5;
@@ -378,12 +399,12 @@ function draw(){
   geom={left,dx,start,end,count,right};
   const hit=hover&&!drag&&hover.x>=left&&hover.x<=right&&hover.y<vb;
   const i=hit?Math.min(end,start+Math.floor((hover.x-left)/dx)):pinned?focus:end;
-  const bar=b[i],row=m.rows[i],score=m.scores[i];
+  const bar=b[i],row=m.rows?.[i],score=m.scores?.[i];
   const live=i===last&&m.live;
-  const tag=live?(m.cached||errors[tf]?'Не закрыта на момент снимка':'Текущая свеча'):('Рейтинг '+signed(row.signal));
+  const tag=live?(m.cached||market.errors[tf]?'Не закрыта на момент снимка':'Текущая свеча'):row?'Рейтинг '+signed(row.signal):'Закрытая свеча';
   $('info').innerHTML='<span>'+when(bar.t)+'</span>'+
     ['Откр.','Макс.','Мин.','Закр.'].map((s,j)=>'<span>'+((live&&j===3)?'Цена':s)+' '+fmt(bar['ohlc'[j]])+'</span>').join('')+
-    '<span class="'+(live?'exit':cls(TR.direction(row.signal)))+'">'+tag+'</span>';
+    '<span class="'+(live?'exit':row?cls(TR.direction(row.signal)):'flat')+'">'+tag+'</span>';
   if(hit){
     stroke(x(i),0,x(i),vb,'#8092ad',[3,4]);
     if(hover.y>top&&hover.y<bottom){
@@ -391,8 +412,9 @@ function draw(){
       priceTag(max-(max-min)*(hover.y-top)/(bottom-top),hover.y,'#bccae0');
     }
     const lines=[];
+    if(!row)lines.push('Объём '+fmt(bar.v,3)+' BTC');
     if(score)lines.push('Средние '+signed(score.MAs)+' · Осц. '+signed(score.Oscillators));
-    if(row.entry)lines.push('Вход · '+side(row.entry)+' · '+fmt(bar.o));
+    if(row?.entry)lines.push('Вход · '+side(row.entry)+' · '+fmt(bar.o));
     const item=comparison?.entries.get(i);
     if(item){
       lines.push(item.type+' · '+EntryStats.names[item.type]);
@@ -400,9 +422,9 @@ function draw(){
         item.pending?'Выход ещё не подтверждён':'Сделка открыта');
       if(i<EntryStats.warmup)lines.push('Первые 200 свечей · вне таблицы');
     }
-    for(const e of row.exits)lines.push(e.why+' · '+fmt(e.close)+(live&&e.why!=='Разворот'?' (предв.)':''));
-    if(row.d)lines.push(side(row.d)+' · '+(row.active?'Трейлинг ':'Стоп ')+fmt(row.stop));
-    if(row.order)lines.push('Следующее открытие → '+side(row.order));
+    for(const e of row?.exits||[])lines.push(e.why+' · '+fmt(e.close)+(live&&e.why!=='Разворот'?' (предв.)':''));
+    if(row?.d)lines.push(side(row.d)+' · '+(row.active?'Трейлинг ':'Стоп ')+fmt(row.stop));
+    if(row?.order)lines.push('Следующее открытие → '+side(row.order));
     if(!lines.length)lines.push('Свеча ещё формируется');
     const tip=$('hover');tip.innerHTML=lines.join('<br>');tip.hidden=false;
     tip.style.left=Math.max(4,Math.min(W-tip.offsetWidth-4,x(i)<W/2?x(i)+16:x(i)-tip.offsetWidth-16))+'px';
@@ -411,32 +433,32 @@ function draw(){
 }
 function zoom(scale,fraction=1){
   if(!geom)return;
-  const v=state[tf],old=geom.count;
-  v.size=Math.min(model[tf].b.length,Math.max(18,Math.min(650,Math.round(old*scale))));
+  const v=market.state[tf],old=geom.count;
+  v.size=Math.min(market.model[tf].b.length,Math.max(18,Math.min(650,Math.round(old*scale))));
   v.offset+=Math.round((old-v.size)*(1-fraction));
   draw();
 }
 $('more').onclick=()=>zoom(.8);$('less').onclick=()=>zoom(1.25);
 $('signalBack').onclick=()=>{hover=null;recenter=true;draw()};
 $('signalClose').onclick=()=>{clearPin();draw()};
-$('last').onclick=()=>{clearPin();hover=null;state[tf].offset=0;draw()};
+$('last').onclick=()=>{clearPin();hover=null;market.state[tf].offset=0;draw()};
 canvas.ondblclick=$('last').onclick;
 canvas.addEventListener('wheel',e=>{
   if(!geom)return;
   e.preventDefault();
   if(Math.abs(e.deltaX)>Math.abs(e.deltaY)){
-    state[tf].offset-=Math.sign(e.deltaX)*Math.ceil(Math.abs(e.deltaX)/geom.dx);draw();
+    market.state[tf].offset-=Math.sign(e.deltaX)*Math.ceil(Math.abs(e.deltaX)/geom.dx);draw();
   }else zoom(e.deltaY>0?1.08:1/1.08,Math.max(0,Math.min(1,(e.offsetX-geom.left)/(geom.count*geom.dx))));
 },{passive:false});
 canvas.onpointerdown=e=>{
   if(!geom)return;
   canvas.setPointerCapture(e.pointerId);
-  drag={x:e.clientX,offset:state[tf].offset};canvas.style.cursor='grabbing';
+  drag={x:e.clientX,offset:market.state[tf].offset};canvas.style.cursor='grabbing';
 };
 let scheduled=0;
 canvas.onpointermove=e=>{
   hover={x:e.offsetX,y:e.offsetY};
-  if(drag&&geom)state[tf].offset=drag.offset+Math.round((e.clientX-drag.x)/geom.dx);
+  if(drag&&geom)market.state[tf].offset=drag.offset+Math.round((e.clientX-drag.x)/geom.dx);
   if(!scheduled)scheduled=requestAnimationFrame(()=>{scheduled=0;draw()});
 };
 canvas.onpointerup=e=>{
@@ -453,31 +475,44 @@ window.addEventListener('hashchange',()=>{
     if(group!==pin.group){
       group=pin.group;
       $('group').value=group;
-      for(const k of keys)if(series[k])setSeries(k,series[k]);
+      for(const k of keys)if(eth.series[k])setSeries(eth,k,eth.series[k]);
     }
   }
-  render();
+  if(pin&&market!==eth)switchMarket(eth);
+  else render();
 });
 $('refresh').onclick=()=>refresh(true);
 $('group').onchange=()=>{
   clearPin();group=$('group').value;save('group',group);
-  for(const k of keys)if(series[k])setSeries(k,series[k]);
+  for(const k of keys)if(eth.series[k])setSeries(eth,k,eth.series[k]);
   render();
 };
 document.addEventListener('visibilitychange',()=>{
-  if(!document.hidden){status();if(!loading)refresh();}
+  if(!document.hidden){status();if(!market.loading)refresh();}
   else {
     clearTimeout(timer);
-    for(const k of keys)if(series[k])save(k,series[k]);
+    for(const k of keys)if(market.series[k])save(market.prefix+k,market.series[k]);
   }
 });
 window.addEventListener('online',()=>refresh());
-window.addEventListener('offline',()=>{keys.forEach(k=>errors[k]='Нет сети.');render()});
-for(const k of keys){
-  try{
-    const ds=read(k);
-    if(ds&&TR.validate(ds.b).step===TR.intervals[k])setSeries(k,{...ds,cached:true});
-  }catch{}
+window.addEventListener('offline',()=>{keys.forEach(k=>market.errors[k]='Нет сети.');render()});
+function switchMarket(next){
+  if(next===btc)clearPin();
+  market=next;
+  hover=null;drag=null;
+  $('pair').value=market.symbol;
+  $('viewer').className=market===btc?'bitcoin':'';
+  document.title=market===btc?'BTC / USDT · Binance Spot':'ETH / USDT · Technical Ratings';
+  canvas.setAttribute('aria-label',market===btc?'Свечи BTCUSDT и объём':'Свечи ETHUSDT, входы и выходы стратегии');
+  for(const k of keys){
+    if(market.series[k])continue;
+    try{
+      const ds=read(market.prefix+k);
+      if(ds&&TR.validate(ds.b).step===TR.intervals[k])setSeries(market,k,{...ds,cached:true});
+    }catch{}
+  }
+  render();refresh();
 }
-render();refresh();
+$('pair').onchange=()=>switchMarket($('pair').value===btc.symbol?btc:eth);
+switchMarket(eth);
 setInterval(()=>{if(!document.hidden)status()},8000);

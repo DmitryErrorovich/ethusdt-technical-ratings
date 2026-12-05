@@ -166,8 +166,43 @@ for(const key of keys){
   button.onclick=()=>{if(key!==tf)clearPin();tf=key;save('tf',key);hover=null;drag=null;render()};
   $('frames').append(button);
 }
+let typesEnabled=false, comparison=null;
+const pctText=p=>p==null?'—':signed(p,2)+'%';
+function compareEntries(){
+  const m=model[tf];
+  comparison=null;
+  if(!typesEnabled)return;
+  $('statsRows').innerHTML='';
+  $('sampleNote').textContent='';
+  if(!m){$('statsPeriod').textContent='Нет свечей для сравнения';return}
+  comparison=EntryStats.compare(m,Number($('statsSide').value)||0);
+  const date=t=>new Date(t).toLocaleDateString('ru-RU');
+  const since=m.b[EntryStats.warmup];
+  const range=since?date(since.t)+' – '+date(m.b.at(-1).t):'Недостаточно истории';
+  const name={All:'Все индикаторы',MAs:'Скользящие средние',Oscillators:'Осцилляторы'}[group];
+  $('statsPeriod').textContent=frames[tf]+' · '+name+' · '+range;
+  const small=n=>n>0&&n<30;
+  const result=p=>'<td class="'+cls(p)+'">'+pctText(p)+'</td>';
+  $('statsRows').innerHTML=[1,2,3,0].map(id=>{
+    const {n,wins,share,mean,median}=comparison.stats[id];
+    const badge=id?'<span class="typeNo">'+id+'</span>':'';
+    return '<tr><th scope="row">'+badge+EntryStats.names[id]+'</th><td>'+
+      (n?fmt(share,1)+'%':'—')+' <small'+(small(n)?' class="exit"':'')+'>'+
+      (n?wins+' из '+n+(small(n)?' *':''):'0 сделок')+'</small></td>'+result(mean)+result(median)+'</tr>';
+  }).join('');
+  $('sampleNote').textContent=!comparison.stats[0].n?'Нет подтверждённых сделок для сравнения.':
+    comparison.stats.some(s=>small(s.n))?'* Мало данных (меньше 30 сделок).':'';
+}
+$('types').onclick=()=>{
+  typesEnabled=!typesEnabled;
+  $('types').setAttribute('aria-expanded',String(typesEnabled));
+  $('comparison').hidden=!typesEnabled;
+  hover=null;compareEntries();draw();
+};
+$('statsSide').onchange=()=>{compareEntries();draw()};
 function render(){
   status();
+  compareEntries();
   for(const k of keys){
     const el=$(k),m=model[k],s=m?.scores.at(-1),x=s?.[group]??NaN;
     const color=cls(Math.abs(x)>.1?x:0),width=Math.abs(x||0)*50;
@@ -321,11 +356,19 @@ function draw(){
     g.closePath();g.strokeStyle='#0b1019';g.lineWidth=3;g.stroke();g.fillStyle=color;g.fill();
   }
   const sz=Math.min(7,Math.max(4,dx));
+  let lastTypeX=-Infinity;
   for(let i=start;i<=end;i++){
     const e=m.rows[i].entry, u=x(i);
     if(e){
       const tip=e===1?y(b[i].l)+5:y(b[i].h)-5;
       marker([[u,tip],[u+sz,tip+sz*1.8*e],[u-sz,tip+sz*1.8*e]],e===1?buy:sell);
+      const item=comparison?.entries.get(i);
+      if(item&&u-lastTypeX>=18){
+        const cy=Math.max(9,tip+e*(sz*1.8+10));
+        g.beginPath();g.arc(u,cy,8,0,2*Math.PI);g.fillStyle='#32385b';g.fill();
+        text(String(item.type),u,cy,'#e2deff',11,'center',true);
+        lastTypeX=u;
+      }
     }
     for(const ex of m.rows[i].exits){
       const y0=y(ex.close);
@@ -350,6 +393,13 @@ function draw(){
     const lines=[];
     if(score)lines.push('Средние '+signed(score.MAs)+' · Осц. '+signed(score.Oscillators));
     if(row.entry)lines.push('Вход · '+side(row.entry)+' · '+fmt(bar.o));
+    const item=comparison?.entries.get(i);
+    if(item){
+      lines.push(item.type+' · '+EntryStats.names[item.type]);
+      lines.push(item.result!=null?'Результат сделки '+pctText(item.result):
+        item.pending?'Выход ещё не подтверждён':'Сделка открыта');
+      if(i<EntryStats.warmup)lines.push('Первые 200 свечей · вне таблицы');
+    }
     for(const e of row.exits)lines.push(e.why+' · '+fmt(e.close)+(live&&e.why!=='Разворот'?' (предв.)':''));
     if(row.d)lines.push(side(row.d)+' · '+(row.active?'Трейлинг ':'Стоп ')+fmt(row.stop));
     if(row.order)lines.push('Следующее открытие → '+side(row.order));

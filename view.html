@@ -49,6 +49,24 @@ html[data-cloud] .onlyLocal,html:not([data-cloud]) .onlyCloud{display:none}
 .box{background:var(--panel);border:1px solid var(--line);border-radius:15px;overflow:hidden}
 .top{padding:15px 19px 8px;gap:8px}
 .tools{gap:6px}.tools button{font-size:13px;line-height:18px;padding:5px 10px}
+.tools{flex-wrap:wrap}
+#types[aria-expanded=true]{background:#292e54;border-color:var(--sel)}
+#comparison{margin:4px 19px 13px;padding:13px 16px;border:1px solid var(--line);border-radius:10px;background:#101827}
+.statsHead{display:flex;align-items:center;gap:5px 12px;flex-wrap:wrap}
+.statsHead h2{font-size:15px}
+.statsHead select{margin-left:auto;font-size:13px;padding:4px 8px}
+.statsScroll{overflow:auto}
+.statsTable{width:100%;font-size:13px;border-collapse:collapse;white-space:nowrap;text-align:right}
+.statsTable th:first-child{text-align:left}
+.statsTable th,.statsTable td{padding:5px 7px;border-bottom:1px solid var(--line)}
+.statsTable thead th{color:var(--dim);font-weight:400}
+.statsTable tbody th{font-weight:500}
+.statsTable tbody tr:last-child>*{font-weight:650;border-bottom:0;background:var(--card)}
+.statsTable td small{margin-left:8px;display:inline-block;min-width:70px;font-weight:400}
+.typeNo{display:inline-grid;place-items:center;border-radius:50%;width:19px;height:19px;background:#32385b;color:#d9d5ff;margin-right:7px;font-size:12px;font-weight:600}
+.statsNote,#comparison details{font-size:12px;color:var(--dim);margin-top:7px}
+#comparison summary{font-size:12px;color:var(--sel)}
+#comparison p{margin-top:5px}
 .legend{font-size:12px;gap:14px}
 .legend strong{font-size:15px;margin-right:4px}
 .info{color:var(--dim);font-size:12px;min-height:34px;padding:0 20px 8px;gap:4px 15px}
@@ -71,6 +89,12 @@ details{margin-top:16px;line-height:1.65}summary{cursor:pointer;width:fit-conten
 #hover{position:absolute;pointer-events:none;background:#1c293d;box-shadow:0 4px 20px #03071170;border:1px solid #41536c;padding:7px 12px;border-radius:8px;font-size:13px;line-height:1.7}
 @media (max-width:900px){.frame .line:last-child{display:block}.frame small{display:block}.legend{gap:9px}}
 @media (max-width:640px){
+ #comparison{margin:2px 6px 9px;padding:9px 5px}
+ .statsHead small{order:3;width:100%}.statsHead h2{font-size:13px}
+ .statsTable{font-size:12px}.statsTable th,.statsTable td{padding:4px 2px}
+ .statsTable td small{display:block;font-size:11px;margin:0;min-width:0}
+ .typeNo{margin-right:4px;width:16px;height:16px;font-size:11px}
+ .tools button{padding:5px 7px}
  main{padding:16px 10px}.frames{gap:5px}.frame{padding:9px}.frame .line:first-child{display:block}.frame .score{display:block;font-size:16px}
  .frame .line b{font-size:16px}.frame small{font-size:10px}.frame .line:last-child{font-size:12px}
  .pair{gap:7px}.pair svg{width:31px}h1{font-size:20px}#price{font-size:20px;padding-left:12px;margin-left:4px}#change{margin:0;font-size:11px}
@@ -101,8 +125,29 @@ details{margin-top:16px;line-height:1.65}summary{cursor:pointer;width:fit-conten
 <section class="box">
 <div class="top">
 <div class="legend"><strong id="symbol"></strong><span class="buy">▲ Лонг</span><span class="sell">▼ Шорт</span><span class="exit">◆ Выход</span><span style="color:var(--sel)">┄ Стоп</span></div>
-<div class="tools"><button id="less" aria-label="Отдалить">−</button><button id="more" aria-label="Приблизить">＋</button><button id="last">К последней →</button></div>
+<div class="tools"><button id="types" aria-controls="comparison" aria-expanded="false">Типы входов</button><button id="less" aria-label="Отдалить">−</button><button id="more" aria-label="Приблизить">＋</button><button id="last">К последней →</button></div>
 </div>
+<section id="comparison" aria-labelledby="statsTitle" hidden>
+  <div class="statsHead">
+    <h2 id="statsTitle">Закрытые сделки</h2><small id="statsPeriod"></small>
+    <select id="statsSide" aria-label="Направление входов для сравнения">
+      <option value="0">Лонги и шорты</option><option value="1">Лонги</option><option value="-1">Шорты</option>
+    </select>
+  </div>
+  <div class="statsScroll"><table class="statsTable" aria-label="Результаты по типам входов">
+    <thead><tr><th scope="col">Вход</th><th scope="col">В плюсе</th><th scope="col">Среднее</th><th scope="col">Медиана</th></tr></thead>
+    <tbody id="statsRows"></tbody>
+  </table></div>
+  <div class="statsNote"><span id="sampleNote" class="exit"></span> История симуляции без комиссий и проскальзывания. Доля прибыльных сделок не предсказывает исход следующей.</div>
+  <details><summary>Что означают типы входов и проценты?</summary>
+    <p><b>1 · Обычный.</b> Открытие из состояния вне позиции, кроме повторного входа.<br>
+    <b>2 · Повторный.</b> Вход в ту же сторону на открытии следующей свечи после стопа или трейлинга.<br>
+    <b>3 · Разворот.</b> Закрытие позиции и вход в противоположную сторону на одном открытии.</p>
+    <p>Цифры у стрелок обозначают тип входа. Наведи курсор на свечу или коснись её, чтобы увидеть результат. При плотном расположении стрелок приблизь график.</p>
+    <p>В таблицу входят сделки со всей загруженной истории выбранного интервала и группы. Первые 200 свечей отведены на расчёт индикаторов. Входы на этих свечах, открытые позиции и неподтверждённые выходы исключены. Разворот подтверждается на открытии, стоп и трейлинг — после закрытия свечи.</p>
+    <p>«В плюсе» показывает долю и число прибыльных сделок среди всех закрытых, включая нулевые. Среднее и медиана рассчитаны в процентах от цены входа с учётом направления. Медиана — середина ряда результатов от худшего до лучшего.</p>
+  </details>
+</section>
 <div id="signalBox" hidden>
   <span id="signalTitle"></span>
   <button id="signalBack" hidden>К свече</button>

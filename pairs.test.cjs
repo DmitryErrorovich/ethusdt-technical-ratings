@@ -7,10 +7,10 @@ const {intervals,analyze}=require('./core.js');
 const {compare}=require('./entry-stats.js');
 const now=1740000000000, settled=()=>new Promise(setImmediate);
 
-function viewer({local=false,waitForBTC=Promise.resolve(),cache={}}={}){
+function viewer({trend=false,local=false,waitForBTC=Promise.resolve(),cache={}}={}){
   const nodes={},events={},requests=[];
   const element=()=>({
-    clientWidth:360,clientHeight:400,style:{},setAttribute(){},
+    clientWidth:360,clientHeight:400,style:{},setAttribute(){},setPointerCapture(){},
     addEventListener(k,f){events[k]=f},append(x){nodes[x.id]=x},
     getContext:()=>new Proxy({}, {get:()=>()=>{}})
   });
@@ -36,7 +36,7 @@ function viewer({local=false,waitForBTC=Promise.resolve(),cache={}}={}){
       const step=intervals[p.get('interval')],end=Number(p.get('endTime')),n=Math.min(400,Number(p.get('limit')));
       return reply(Array.from({length:n},(_,i)=>{
         const t=end-end%step-(n-1-i)*step;
-        const price=symbol==='BTCUSDT'?70000+Math.round(2000*Math.sin((n-1-i)/8))/4:2000;
+        const price=symbol==='BTCUSDT'?70000+Math.round(2000*Math.sin((n-1-i)/8))/4:trend?2000+Math.round(100*Math.sin((n-1-i)/8)):2000;
         return [t,price,price+1,price-1,price,5,t+step-1];
       }));
     }
@@ -132,4 +132,60 @@ test('restoring form fields without change events cannot mislabel chart signals'
   run('render()');
   assert.equal(nodes.pair.value,'BTCUSDT');
   assert.match(nodes.symbol.textContent,/BTCUSDT/);
+});
+
+test('opt-in inspector preserves every fill and stop for both markets across intervals and groups',async()=>{
+  const {nodes,run,requests,select}=viewer({trend:true});
+  await settled();
+  assert.ok(!requests.some(([,symbol])=>symbol==='BTCUSDT'));
+  nodes.types.onclick();
+  for(const symbol of ['ETHUSDT','BTCUSDT']){
+    if(symbol==='BTCUSDT'){select(symbol);await settled()}
+    for(const group of ['All','MAs','Oscillators']){
+      nodes.group.value=group;nodes.group.onchange();
+      for(const tf of Object.keys(intervals)){
+        nodes[tf].onclick();
+        const original=run('market.model[tf]');
+        const snapshot=structuredClone(original);
+        const stats=nodes.statsRows.innerHTML;
+        nodes.review.onclick();
+        await settled();
+        if(original.rows.some(row=>row.entry)){
+          assert.equal(nodes.reviewBody.hidden,false);
+          assert.match(nodes.reviewRule.textContent,/[<>]/);
+          nodes.reviewPrev.onclick();
+          nodes.reviewPeriod.value='recent';nodes.reviewPeriod.onchange();
+          nodes.reviewFocus.onclick();
+          const target=run('geom.targets.at(-1)');
+          assert.ok(target);
+          const event={clientX:target.x,clientY:target.y,offsetX:target.x,offsetY:target.y,pointerId:1};
+          nodes.chart.onpointerdown(event);nodes.chart.onpointerup(event);
+          assert.equal(run('review.index'),target.i);
+          if(symbol==='ETHUSDT')assert.match(nodes.reviewPeer.textContent,/BTC/);
+        }else assert.equal(nodes.reviewBody.hidden,true);
+        assert.deepEqual(structuredClone(original),snapshot);
+        nodes.review.onclick();
+        assert.equal(run('review.index'),-1);
+        assert.equal(run('market.model[tf]'),original);
+        assert.equal(nodes.statsRows.innerHTML,stats);
+      }
+    }
+  }
+});
+test('missing peer data cannot suppress ETH entries; closing an in-flight review is harmless',async()=>{
+  let fail;
+  const {run,nodes}=viewer({trend:true,waitForBTC:new Promise((_,reject)=>{fail=reject})});
+  await settled();
+  const m=run('market.model[tf]');
+  nodes.review.onclick();
+  nodes.review.onclick();
+  fail(Error('BTC unavailable'));
+  await settled();
+  assert.equal(run('review.index'),-1);
+  nodes.review.onclick();
+  await settled();
+  assert.equal(nodes.error.hidden,true);
+  assert.equal(run('market.model[tf]'),m);
+  assert.match(nodes.reviewPeer.textContent,/нет данных/);
+  assert.ok(nodes.reviewTitle.textContent.includes('USDT'));
 });

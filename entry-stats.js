@@ -46,6 +46,6 @@ const EntryStats=(()=>{
     }
     return {entries,stats:groups.map(metrics)};
   }
-  return {names,warmup,compare};
+  return {names,warmup,compare,type,metrics};
 })();
 if(typeof module!=='undefined')module.exports=EntryStats;

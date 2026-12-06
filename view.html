@@ -57,8 +57,19 @@ html[data-cloud] .onlyLocal,html:not([data-cloud]) .onlyCloud{display:none}
 .top{padding:15px 19px 8px;gap:8px}
 .tools{gap:6px}.tools button{font-size:13px;line-height:18px;padding:5px 10px}
 .tools{flex-wrap:wrap}
-#types[aria-expanded=true]{background:#292e54;border-color:var(--sel)}
-#comparison{margin:4px 19px 13px;padding:13px 16px;border:1px solid var(--line);border-radius:10px;background:#101827}
+#types[aria-expanded=true],#review[aria-expanded=true]{background:#292e54;border-color:var(--sel)}
+#comparison,#reviewPanel{margin:4px 19px 13px;padding:13px 16px;border:1px solid var(--line);border-radius:10px;background:#101827}
+#reviewPanel{border-left:3px solid var(--sel);font-size:13px}
+#reviewPanel .tools{margin-left:auto}
+#reviewPanel button:disabled{cursor:default}
+.reviewGrid{display:grid;grid-template-columns:1fr 1fr;gap:9px 18px;margin-top:9px}
+.reviewGrid small{display:block}
+#reviewPanel details{margin-top:7px}
+#reviewPanel summary{color:var(--sel)}
+#reviewPanel .currentType{background:#252c48}
+#reviewPanel .currentType th{font-weight:650;color:#dad6ff}
+#reviewHistory .statsHead{margin:6px 0}
+#reviewPanel p{font-size:12px;margin-top:6px}
 .statsHead{display:flex;align-items:center;gap:5px 12px;flex-wrap:wrap}
 .statsHead h2{font-size:15px}
 .statsHead select{margin-left:auto;font-size:13px;padding:4px 8px}
@@ -96,6 +107,11 @@ details{margin-top:16px;line-height:1.65}summary{cursor:pointer;width:fit-conten
 #hover{position:absolute;pointer-events:none;background:#1c293d;box-shadow:0 4px 20px #03071170;border:1px solid #41536c;padding:7px 12px;border-radius:8px;font-size:13px;line-height:1.7}
 @media (max-width:900px){.frame .line:last-child{display:block}.frame small{display:block}.legend{gap:9px}}
 @media (max-width:640px){
+ #reviewPanel{margin:2px 6px 9px;padding:9px 7px}
+ .reviewGrid{grid-template-columns:1fr}
+ #reviewPanel .tools{margin-left:0}
+ #reviewPanel .tools button{min-width:34px}
+ .tools .zoomTools{margin-left:auto}
  #comparison{margin:2px 6px 9px;padding:9px 5px}
  .statsHead small{order:3;width:100%}.statsHead h2{font-size:13px}
  .statsTable{font-size:12px}.statsTable th,.statsTable td{padding:4px 2px}
@@ -139,7 +155,7 @@ details{margin-top:16px;line-height:1.65}summary{cursor:pointer;width:fit-conten
 <section class="box">
 <div class="top">
 <div class="legend"><strong id="symbol"></strong><span class="buy">▲ Лонг</span><span class="sell">▼ Шорт</span><span class="exit">◆ Выход</span><span style="color:var(--sel)">┄ Стоп</span></div>
-<div class="tools"><button id="types" aria-controls="comparison" aria-expanded="false">Типы входов</button><button id="less" aria-label="Отдалить">−</button><button id="more" aria-label="Приблизить">＋</button><button id="last">К последней →</button></div>
+<div class="tools"><button id="types" aria-controls="comparison" aria-expanded="false">Типы входов</button><button id="review" aria-controls="reviewPanel" aria-expanded="false">Разбор сигнала</button><div class="tools zoomTools"><button id="less" aria-label="Отдалить">−</button><button id="more" aria-label="Приблизить">＋</button><button id="last">К последней →</button></div></div>
 </div>
 <section id="comparison" aria-labelledby="statsTitle" hidden>
   <div class="statsHead">
@@ -161,6 +177,39 @@ details{margin-top:16px;line-height:1.65}summary{cursor:pointer;width:fit-conten
     <p>В таблицу входят сделки со всей загруженной истории выбранного интервала и группы. Первые 200 свечей отведены на расчёт индикаторов. Входы на этих свечах, открытые позиции и неподтверждённые выходы исключены. Разворот подтверждается на открытии, стоп и трейлинг — после закрытия свечи.</p>
     <p>«В плюсе» показывает долю и число прибыльных сделок среди всех закрытых, включая нулевые. Среднее и медиана рассчитаны в процентах от цены входа с учётом направления. Медиана — середина ряда результатов от худшего до лучшего.</p>
   </details>
+</section>
+<section id="reviewPanel" aria-label="Разбор сигнала" hidden>
+  <div class="statsHead">
+    <h2 id="reviewTitle"></h2>
+    <div class="tools">
+      <button id="reviewPrev" aria-label="Предыдущий вход">←</button>
+      <button id="reviewFocus">К входу</button>
+      <button id="reviewNext" aria-label="Следующий вход">→</button>
+    </div>
+  </div>
+  <div id="reviewBody">
+    <div class="reviewGrid">
+      <div><b id="reviewRule"></b><small id="reviewScores"></small><small id="reviewReason"></small></div>
+      <div><b id="reviewPeer"></b><small id="reviewTime"></small><small id="reviewSample"></small></div>
+    </div>
+    <details id="reviewHistory"><summary>Сравнить прошлые сделки</summary>
+      <div class="statsHead">
+        <b id="reviewSide"></b><small id="reviewDates"></small>
+        <select id="reviewPeriod" aria-label="Период сравнения" autocomplete="off">
+          <option value="all">Все до входа</option><option value="early">Ранняя половина</option><option value="recent">Поздняя половина</option>
+        </select>
+      </div>
+      <div class="statsScroll"><table class="statsTable" aria-label="Сделки до выбранного входа">
+        <thead><tr><th id="reviewBasis" scope="col"></th><th scope="col">В плюсе</th><th scope="col">Среднее</th><th scope="col">Медиана</th></tr></thead>
+        <tbody id="reviewRows"></tbody>
+      </table></div>
+      <div id="reviewCoverage" class="statsNote"></div>
+      <p class="ethOnly">У BTC берётся общий рейтинг последней закрытой свечи. Выше +0,1 — покупка, ниже −0,1 — продажа, иначе нейтрально. Сравниваем его с направлением входа ETH независимо от типа входа. На 15 мин и 1 ч используем BTC за 1 ч, на 4 ч — за 4 ч. Это не влияет на сигналы.</p>
+      <p>Сравнение охватывает ту же пару, интервал, группу индикаторов и направление. Включены сделки, закрытые на свечах до выбранного входа. Первые 200 свечей отведены на расчёт индикаторов. Половины делятся по числу сделок, от ранних к поздним.</p>
+      <p>* Меньше 30 сделок. Результаты симуляции рассчитаны без комиссий и проскальзывания. Историческая доля прибыльных сделок не предсказывает исход следующей.</p>
+    </details>
+    <div class="statsNote">Нажми на треугольник на графике или выбери вход стрелками ← →.</div>
+  </div>
 </section>
 <div id="signalBox" hidden>
   <span id="signalTitle"></span>

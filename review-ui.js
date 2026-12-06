@@ -1,0 +1,150 @@
+// SPDX-License-Identifier: MPL-2.0
+'use strict';
+// Optional chart inspector. The only chart state it writes is the viewport
+// when the user explicitly asks to navigate to a trade.
+function createReview(){
+  let enabled=false,selection=null,indices=[],index=-1,scope='';
+  const sources={};
+  const labels=['Все','Совпадает','Нейтрально','Против','С рейтингом'];
+  const groupName={All:'Общий рейтинг',MAs:'Средние',Oscillators:'Осцилляторы'};
+  const date=t=>new Date(t).toLocaleDateString('ru-RU');
+  const stamp=t=>date(t)+' '+clock(t);
+
+  // Load just the necessary BTC interval when inspecting ETH. This cache
+  // is private to the panel: it never replaces either chart's model.
+  function getSource(key,m){
+    const cache=sources[key]??={retry:0};
+    const chart=btc.model[key],step=TR.intervals[key];
+    if(chart&&(!cache.data||chart.updated>cache.data.updated))cache.data=chart;
+    const latest=m.updated-m.updated%step-step;
+    if(cache.data?.scores.at(-1)?.t>=latest){
+      cache.error='';return cache;
+    }
+    if(cache.loading||m.cached||document.hidden||Date.now()<Math.max(rateUntil,cache.retry))return cache;
+    cache.loading=true;
+    const quotes=(endpoint,args)=>{
+      if(!enabled||market!==eth)throw Error('Разбор закрыт');
+      return query(endpoint,{...args,symbol:btc.symbol});
+    };
+    TR.sync(quotes,key,cache.data,m.updated).then(ds=>{
+      if(hosted&&ds.b.length>3000)ds.b=ds.b.slice(-3000);
+      const closed=ds.live?ds.b.slice(0,-1):ds.b;
+      cache.data={...ds,scores:TR.ratings(closed)};
+      cache.error='';
+      // Avoid a request loop if the exchange is late at the hour boundary.
+      cache.retry=Date.now()+15000;
+    }).catch(e=>{
+      cache.error=e.message;
+      cache.retry=Date.now()+(enabled&&market===eth?60000:0);
+    }).finally(()=>{
+      cache.loading=false;
+      if(enabled&&market===eth)update();
+    });
+    return cache;
+  }
+  function summary(s){
+    if(!s.n)return 'Нет похожих закрытых сделок';
+    return 'В плюсе '+s.wins+' из '+s.n+' · среднее '+pctText(s.mean)+
+      (s.n<30?' · мало данных':'');
+  }
+  function history(data,withPeer){
+    const {groups,category,first,last,d}=data;
+    const uncovered=groups[0].n-groups[4].n;
+    $('reviewSide').textContent=market.symbol+' · '+(d>0?'лонги':'шорты')+' · '+frames[tf];
+    $('reviewDates').textContent=first==null?'Нет сделок за период':date(first)+' – '+date(last);
+    $('reviewBasis').textContent=withPeer?'Рейтинг BTC':'Тип входа';
+    const names=withPeer?labels:EntryStats.names;
+    const order=withPeer&&uncovered?[1,2,3,4,0]:[1,2,3,0];
+    const result=x=>'<td class="'+cls(x)+'">'+pctText(x)+'</td>';
+    $('reviewRows').innerHTML=order.map(id=>{
+      const {n,wins,share,mean,median}=groups[id];
+      const few=n>0&&n<30;
+      return '<tr'+(id===category?' class="currentType"':'')+'><th scope="row">'+names[id]+
+        '</th><td>'+(n?fmt(share,1)+'%':'—')+' <small'+(few?' class="exit"':'')+'>'+
+        (n?wins+' из '+n+(few?' *':''):'0 сделок')+'</small></td>'+result(mean)+result(median)+'</tr>';
+    }).join('');
+    $('reviewCoverage').textContent=withPeer&&uncovered?
+      'Без рейтинга BTC · '+uncovered+' из '+groups[0].n+'. Эти сделки входят только в строку «Все».':'';
+  }
+  function update(){
+    if(!enabled)return;
+    const m=market.model[tf],withPeer=market===eth;
+    const id=[market.symbol,tf,market.group,pin?.t,pin?.kind].join('/');
+    if(scope!==id){scope=id;selection=null}
+    indices=[];
+    m?.rows.forEach((row,i)=>{if(row.entry)indices.push(i)});
+    if(!indices.length){
+      index=-1;
+      $('reviewBody').hidden=true;
+      $('reviewTitle').textContent=m?'В загруженной истории нет входов':'Ожидаем свечи';
+      for(const el of ['reviewPrev','reviewFocus','reviewNext'])$(el).disabled=true;
+      return;
+    }
+    $('reviewBody').hidden=false;
+    // An explicit choice follows its timestamp when the history window rolls.
+    // Without a selection, follow the latest entry or the Telegram link.
+    index=indices.find(i=>m.b[i].t===selection);
+    if(index==null&&pin){
+      const k=(pin.t-m.b[0].t)/TR.intervals[tf],row=m.rows[k];
+      const why={stop:'Стоп',trail:'Трейлинг'}[pin.kind];
+      if(why)index=row?.exits.find(e=>e.why===why)?.start;
+      else if(row?.entry&&pin.kind===(row.entry>0?'long':'short'))index=k;
+    }
+    const fallback=index==null&&(pin||selection!=null);
+    if(index==null)index=indices.at(-1);
+    $('reviewPrev').disabled=index===indices[0];
+    $('reviewNext').disabled=index===indices.at(-1);
+    $('reviewFocus').disabled=false;
+    const key=tf==='4h'?'4h':'1h';
+    const cache=withPeer?getSource(key,m):null;
+    const period=$('reviewPeriod').value;
+    const data=ReviewData.review(m,index,cache?.data,withPeer?TR.intervals[key]:0,period);
+    const {d,signal,score,type,peer,category,groups}=data;
+    $('reviewTitle').textContent=(fallback?'Показан последний вход · ':'')+
+      side(d)+' · '+EntryStats.names[type]+' · '+stamp(m.b[index].t)+' · '+fmt(m.b[index].o)+' USDT';
+    $('reviewRule').className=cls(d);
+    $('reviewRule').textContent=groupName[market.group]+' '+signed(signal)+(d>0?' > +0,5':' < −0,5');
+    const both=market.group==='All'&&Number.isFinite(score.MAs)&&Number.isFinite(score.Oscillators);
+    $('reviewScores').textContent='Средние '+signed(score.MAs)+' · осцилляторы '+signed(score.Oscillators)+
+      (both?' · вес по 50%':market.group==='All'?' · неполные данные':' · учтена только выбранная группа');
+    const reason=['','До входа позиции не было.',
+      'Повтор после '+(m.rows[index-1].exits.at(-1)?.why==='Стоп'?'стопа.':'трейлинга.'),
+      'На открытии закрыта противоположная позиция.'][type];
+    $('reviewReason').textContent='Свеча '+when(score.t)+' → '+clock(m.b[index].t)+'. '+reason+
+      (index<EntryStats.warmup?' Первые 200 свечей · неполная история.':'');
+    if(withPeer){
+      $('reviewPeer').textContent='BTC · '+frames[key]+' · '+(peer?signed(peer.value)+' · '+labels[category]:
+        cache.loading?'загрузка…':'нет данных');
+      $('reviewTime').textContent=peer?'Общий рейтинг · '+label(peer.value)+' · закрытие '+stamp(peer.closeTime):
+        cache.loading?'Загружаю закрытые свечи BTC.':cache.error||'Нет нужной закрытой свечи или 200 свечей для расчёта.';
+    }else{
+      $('reviewPeer').textContent='Прошлые входы · '+EntryStats.names[type];
+      $('reviewTime').textContent='Тот же тип и направление на BTC · '+frames[tf];
+    }
+    const range=period==='recent'?'Поздняя половина · ':period==='early'?'Ранняя половина · ':'До входа · ';
+    $('reviewSample').textContent=category?range+summary(groups[category]):'Без рейтинга BTC группа не определена.';
+    history(data,withPeer);
+  }
+  function select(i,center){
+    const m=market.model[tf];
+    if(!enabled||!m?.rows[i]?.entry)return;
+    selection=m.b[i].t;
+    if(center){
+      const v=market.state[tf];
+      v.offset=m.b.length-1-i-Math.floor(v.size/2);
+    }
+    hover=null;update();draw();
+  }
+  $('review').onclick=()=>{
+    enabled=!enabled;
+    $('review').setAttribute('aria-expanded',String(enabled));
+    $('reviewPanel').hidden=!enabled;
+    selection=null;index=-1;hover=null;
+    update();draw();
+  };
+  $('reviewPeriod').onchange=update;
+  $('reviewPrev').onclick=()=>select(indices[indices.indexOf(index)-1],true);
+  $('reviewNext').onclick=()=>select(indices[indices.indexOf(index)+1],true);
+  $('reviewFocus').onclick=()=>select(index,true);
+  return {update,select,get index(){return index}};
+}

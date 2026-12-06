@@ -186,6 +186,7 @@ for(const key of keys){
   $('frames').append(button);
 }
 let typesEnabled=false, comparison=null;
+const review=createReview();
 const pctText=p=>p==null?'—':signed(p,2)+'%';
 function compareEntries(){
   comparison=null;
@@ -222,6 +223,7 @@ $('statsSide').onchange=()=>{compareEntries();draw()};
 function render(){
   status();
   compareEntries();
+  review.update();
   const {model,errors,group}=market;
   for(const k of keys){
     const el=$(k);
@@ -377,11 +379,20 @@ function draw(){
     g.closePath();g.strokeStyle='#0b1019';g.lineWidth=3;g.stroke();g.fillStyle=color;g.fill();
   }
   const sz=Math.min(7,Math.max(4,dx));
+  const targets=review.index>=0?[]:null;
   let lastTypeX=-Infinity;
   for(let i=start;i<=end;i++){
     const e=m.rows[i].entry, u=x(i);
     if(e){
       const tip=e===1?y(b[i].l)+5:y(b[i].h)-5;
+      if(targets){
+        const cy=tip+sz*e;
+        targets.push({i,x:u,y:cy});
+        if(i===review.index){
+          g.beginPath();g.arc(u,cy,sz+5,0,2*Math.PI);
+          g.strokeStyle=accent;g.lineWidth=2;g.stroke();
+        }
+      }
       marker([[u,tip],[u+sz,tip+sz*1.8*e],[u-sz,tip+sz*1.8*e]],e===1?buy:sell);
       const item=comparison?.entries.get(i);
       if(item&&u-lastTypeX>=18){
@@ -396,7 +407,7 @@ function draw(){
       marker([[u,y0-sz],[u+sz,y0],[u,y0+sz],[u-sz,y0]],exitColor);
     }
   }
-  geom={left,dx,start,end,count,right};
+  geom={left,dx,start,end,count,right,targets};
   const hit=hover&&!drag&&hover.x>=left&&hover.x<=right&&hover.y<vb;
   const i=hit?Math.min(end,start+Math.floor((hover.x-left)/dx)):pinned?focus:end;
   const bar=b[i],row=m.rows[i],score=m.scores[i];
@@ -440,8 +451,8 @@ function zoom(scale,fraction=1){
 }
 $('more').onclick=()=>zoom(.8);$('less').onclick=()=>zoom(1.25);
 $('signalBack').onclick=()=>{hover=null;recenter=true;draw()};
-$('signalClose').onclick=()=>{clearPin();draw()};
-$('last').onclick=()=>{clearPin();hover=null;market.state[tf].offset=0;draw()};
+$('signalClose').onclick=()=>{clearPin();review.update();draw()};
+$('last').onclick=()=>{clearPin();hover=null;market.state[tf].offset=0;review.update();draw()};
 canvas.ondblclick=$('last').onclick;
 canvas.addEventListener('wheel',e=>{
   if(!geom)return;
@@ -453,16 +464,29 @@ canvas.addEventListener('wheel',e=>{
 canvas.onpointerdown=e=>{
   if(!geom)return;
   canvas.setPointerCapture(e.pointerId);
-  drag={x:e.clientX,offset:market.state[tf].offset};canvas.style.cursor='grabbing';
+  drag={x:e.clientX,y:e.clientY,offset:market.state[tf].offset};canvas.style.cursor='grabbing';
 };
 let scheduled=0;
 canvas.onpointermove=e=>{
   hover={x:e.offsetX,y:e.offsetY};
-  if(drag&&geom)market.state[tf].offset=drag.offset+Math.round((e.clientX-drag.x)/geom.dx);
+  if(drag&&geom){
+    if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>5)drag.moved=true;
+    if(!geom.targets||drag.moved)market.state[tf].offset=drag.offset+Math.round((e.clientX-drag.x)/geom.dx);
+  }
   if(!scheduled)scheduled=requestAnimationFrame(()=>{scheduled=0;draw()});
 };
 canvas.onpointerup=e=>{
-  drag=null;canvas.style.cursor='crosshair';hover={x:e.offsetX,y:e.offsetY};draw();
+  const tap=drag&&!drag.moved&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<=5;
+  drag=null;canvas.style.cursor='crosshair';hover={x:e.offsetX,y:e.offsetY};
+  if(tap&&geom?.targets){
+    let nearest,limit=e.pointerType==='touch'?23:16;
+    for(const t of geom.targets){
+      const distance=Math.hypot(t.x-e.offsetX,t.y-e.offsetY);
+      if(distance<limit){nearest=t.i;limit=distance}
+    }
+    if(nearest!=null){review.select(nearest,false);return}
+  }
+  draw();
 };
 canvas.onpointercancel=()=>{drag=null;hover=null;canvas.style.cursor='crosshair';draw()};
 canvas.onpointerleave=e=>{if(!drag&&e.pointerType==='mouse'){hover=null;draw()}};

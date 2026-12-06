@@ -3,7 +3,8 @@ const test=require('node:test');
 const assert=require('node:assert/strict');
 const vm=require('node:vm');
 const fs=require('node:fs');
-const {intervals}=require('./core.js');
+const {intervals,analyze}=require('./core.js');
+const {compare}=require('./entry-stats.js');
 const now=1740000000000, settled=()=>new Promise(setImmediate);
 
 function viewer({local=false,waitForBTC=Promise.resolve(),cache={}}={}){
@@ -28,13 +29,14 @@ function viewer({local=false,waitForBTC=Promise.resolve(),cache={}}={}){
       const reply=data=>({ok:true,json:async()=>data});
       if(endpoint==='monitor')return reply(null);
       if(endpoint==='time')return reply({serverTime:now});
-      if(endpoint==='exchangeInfo')return reply({symbols:[{symbol,filters:[{filterType:'PRICE_FILTER',tickSize:'.01'}]}]});
+      const tickSize=symbol==='BTCUSDT'?'.25':'.01';
+      if(endpoint==='exchangeInfo')return reply({symbols:[{symbol,filters:[{filterType:'PRICE_FILTER',tickSize}]}]});
       if(endpoint!=='klines')throw Error(endpoint);
       if(symbol==='BTCUSDT')await waitForBTC;
-      const step=intervals[p.get('interval')],end=Number(p.get('endTime')),n=Math.min(210,Number(p.get('limit')));
-      const price=symbol==='BTCUSDT'?70000:2000;
+      const step=intervals[p.get('interval')],end=Number(p.get('endTime')),n=Math.min(400,Number(p.get('limit')));
       return reply(Array.from({length:n},(_,i)=>{
         const t=end-end%step-(n-1-i)*step;
+        const price=symbol==='BTCUSDT'?70000+Math.round(2000*Math.sin((n-1-i)/8))/4:2000;
         return [t,price,price+1,price-1,price,5,t+step-1];
       }));
     }
@@ -45,7 +47,7 @@ function viewer({local=false,waitForBTC=Promise.resolve(),cache={}}={}){
   return {nodes,events,location,requests,run,select,cache};
 }
 
-test('BTC has candles only, with separate cache and zoom; signal links restore ETH',async()=>{
+test('BTC shows the same strategy on its own candles without contacting the monitor; links restore ETH',async()=>{
   const {nodes,events,location,requests,run,select,cache}=viewer({local:true});
   await settled();
   assert.equal(nodes.pair.value,'ETHUSDT');
@@ -55,27 +57,35 @@ test('BTC has candles only, with separate cache and zoom; signal links restore E
   requests.length=0;
   select('BTCUSDT');
   await settled();
-  assert.deepEqual(requests.map(([route])=>route),['time','klines','klines','klines']);
+  assert.deepEqual(requests,[['exchangeInfo','BTCUSDT'],['time',null],...Object.keys(intervals).map(()=>['klines','BTCUSDT'])]);
   assert.equal(nodes.viewer.className,'bitcoin');
-  assert.equal(run('comparison'),null);
+  assert.equal(run('eth.tick'),.01);
+  assert.equal(run('btc.tick'),.25);
   for(const tf of Object.keys(intervals)){
     nodes[tf].onclick();
     const m=run('market.model[tf]');
     assert.equal(m.b.at(-1).c,70000);
-    assert.equal(m.rows,undefined);
-    assert.equal(m.trades,undefined);
-    assert.equal(m.scores,undefined);
+    const expected=analyze(structuredClone(run('btc.series[tf]')),'All',.25);
+    assert.ok(m.trades.length);
+    assert.deepEqual(structuredClone(m.rows),expected.rows);
+    assert.deepEqual(structuredClone(m.trades),expected.trades);
+    assert.deepEqual(structuredClone(run('comparison.stats')),compare(expected).stats);
+    assert.ok(Number.isNaN(m.rows.at(-1).signal));
     assert.equal(JSON.parse(cache['eth3_'+tf]).b.at(-1).c,2000);
     assert.equal(JSON.parse(cache['eth3_btc_'+tf]).b.at(-1).c,70000);
     nodes.more.onclick();
   }
   assert.equal(run('eth.state["15m"].size'),ethSize);
+  nodes.group.value='Oscillators';nodes.group.onchange();
+  assert.equal(run('eth.group'),'All');
+  assert.equal(run('btc.model[tf].rows.at(-2).signal'),run('btc.model[tf].scores.at(-1).Oscillators'));
   const t=now-now%intervals['1h'];
   location.hash='#tf=1h&group=MAs&kind=bar&t='+t;
   events.hashchange();
   await settled();
   assert.equal(nodes.pair.value,'ETHUSDT');
   assert.equal(nodes.group.value,'MAs');
+  assert.equal(run('btc.group'),'Oscillators');
   assert.equal(run('tf'),'1h');
   assert.equal(nodes.signalBox.hidden,false);
   assert.ok(run('comparison'));
@@ -83,11 +93,13 @@ test('BTC has candles only, with separate cache and zoom; signal links restore E
   const reopened=viewer({cache});
   assert.equal(reopened.nodes.pair.value,'ETHUSDT');
   reopened.select('BTCUSDT');
+  assert.equal(reopened.nodes.group.value,'Oscillators');
+  assert.equal(reopened.run('market.tick'),.25);
   assert.equal(reopened.run('market.model[tf].b.at(-1).c'),70000);
   await settled();
 });
 
-test('late BTC responses cannot replace the active ETH chart',async()=>{
+test('late BTC responses cannot replace the active ETH chart or inherit its rating group',async()=>{
   let release;
   const {nodes,select,run}=viewer({waitForBTC:new Promise(resolve=>{release=resolve})});
   select('BTCUSDT');
@@ -95,11 +107,13 @@ test('late BTC responses cannot replace the active ETH chart',async()=>{
   assert.equal(run('btc.loading'),true);
   select('ETHUSDT');
   await settled();
+  nodes.group.value='MAs';nodes.group.onchange();
   const price=nodes.price.textContent;
   release();
   await settled();
   assert.equal(nodes.price.textContent,price);
   assert.equal(run('market.model[tf].b.at(-1).c'),2000);
   assert.equal(run('btc.model[tf].b.at(-1).c'),70000);
+  assert.equal(run('btc.model[tf].rows.at(-2).signal'),run('btc.model[tf].scores.at(-1).All'));
   assert.equal(nodes.refresh.disabled,false);
 });

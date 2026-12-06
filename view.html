@@ -24,8 +24,7 @@ h1 span{font-weight:450;color:var(--dim)}
 #pair:hover{color:var(--sel)}
 #pair option{font-size:16px;color:var(--ink);background:var(--card)}
 .pair{flex-wrap:wrap}
-main:not(.bitcoin) .btcOnly,.bitcoin .ethOnly,.bitcoin #telegram,.bitcoin #types,.bitcoin #comparison,.bitcoin .legend span,.bitcoin .foot,.bitcoin #tgGuide{display:none}
-.bitcoin .frame{text-align:center;font-weight:600}
+main:not(.bitcoin) .btcOnly,.bitcoin .ethOnly,.bitcoin #telegram,.bitcoin #tgGuide{display:none}
 small,.hint,summary,.caption{color:var(--dim)}
 small{font-size:12px}
 #price{margin-left:14px;padding-left:24px;border-left:1px solid var(--line);font-weight:650;font-size:26px;letter-spacing:-.6px}
@@ -129,12 +128,11 @@ details{margin-top:16px;line-height:1.65}summary{cursor:pointer;width:fit-conten
     <div><h1 class="picker"><select id="pair" aria-label="Торговая пара"><option value="ETHUSDT">ETH / USDT</option><option value="BTCUSDT">BTC / USDT</option></select></h1><small>Binance Spot</small></div>
     <span id="price">—</span><span id="change" title="Изменение относительно закрытия 24 часа назад, с точностью до 15 минут"></span>
   </div>
-  <div class="actions"><button id="telegram">Telegram · настроить</button><span id="connection" class="conn" role="status">Подключение…</span>
+  <div class="actions"><button id="telegram">Telegram · настроить</button><small class="btcOnly">BTC · без Telegram</small><span id="connection" class="conn" role="status">Подключение…</span>
     <button id="refresh" title="Обновить котировки" aria-label="Обновить">↻</button></div>
 </header>
 <div id="error" hidden role="alert"></div>
-<div class="barheader btcOnly"><b>Интервал графика</b><small>BTC · без сигналов</small></div>
-<div class="barheader ethOnly"><div><b>Technical Ratings</b> <small class="sub"> · по закрытым свечам</small></div>
+<div class="barheader"><div><b>Technical Ratings</b> <small class="sub"> · по закрытым свечам</small></div>
 <label class="group"><span>Группа</span><select id="group" aria-label="Индикаторы рейтинга">
 <option value="All">Все индикаторы</option><option value="MAs">Скользящие средние</option><option value="Oscillators">Осцилляторы</option></select></label></div>
 <nav id="frames" class="frames" aria-label="Интервал графика"></nav>
@@ -186,7 +184,8 @@ details{margin-top:16px;line-height:1.65}summary{cursor:pointer;width:fit-conten
 <p>Пока компьютер включён, не спит и команда работает, бот сообщает о входах, выходах и разворотах на 15 мин, 1 ч и 4 ч. Следить за вкладкой не обязательно. Переключение группы на графике не меняет группу бота. Для перенастройки останови сервер сочетанием Ctrl+C и запусти <code>node start.cjs --setup</code>.</p>
 <p>Статус монитора виден только на <a href="http://127.0.0.1:8765" target="_blank" rel="noreferrer">странице локального сервера</a>. «3 из 3» означает свежие данные на всех интервалах. При ошибках смотри терминал. История при первом запуске и сигналы старше 15 минут не рассылаются.</p>
 </div></details>
-<details class="ethOnly"><summary>Как читать график</summary>
+<details><summary>Как читать график</summary>
+<p>У ETH/USDT и BTC/USDT одинаковые правила стратегии. Рейтинг и сделки рассчитываются отдельно по свечам выбранной пары. Сигналы BTC видны только на графике. Telegram отслеживает только ETH, даже когда открыт график BTC.</p>
 <p>Нажми на карточку интервала. Число и подпись показывают рейтинг последней закрытой свечи, время справа — момент её закрытия. Время на графике соответствует открытию свечи. Часовой пояс берётся из настроек компьютера. Цена сверху обновляется примерно раз в 15 секунд, пока вкладка активна. Изменение за сутки приблизительное.</p>
 <p>Каждый интервал рассчитывается независимо. В режиме «Все индикаторы» группы имеют равный вес. Вход в лонг возможен при рейтинге строго выше +0,5, в шорт — строго ниже −0,5. Порог ±0,1 меняет только подпись. Такие же сигналы при уже открытой позиции в том же направлении не создают новую сделку. Ослабление рейтинга само по себе позицию не закрывает.</p>
 <p>Треугольник отмечает исполнение на открытии следующей свечи. Размер виртуальной позиции — 5% капитала. Ромб означает выход по стопу, трейлингу или развороту. Наведи курсор на свечу с отметкой, чтобы увидеть цену и причину. Пунктир показывает стоп на закрытии свечи для следующего бара. На незакрытой свече рейтинг отсутствует, а стоп и выход предварительные.</p>

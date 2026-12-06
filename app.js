@@ -15,16 +15,16 @@ function save(k,v){try{localStorage.setItem('eth3_'+k,JSON.stringify(v))}catch{}
 function read(k){try{return JSON.parse(localStorage.getItem('eth3_'+k))}catch{return null}}
 let pin=SignalLink.parse(location.hash,TR.intervals),recenter=!!pin;
 let tf=keys.includes(read('tf'))?read('tf'):'15m';
-let group=['All','MAs','Oscillators'].includes(read('group'))?read('group'):'All';
-if(pin){tf=pin.tf;group=pin.group}
-let tick=Number(read('tick'))||0.01;
-$('group').value=group;
 function makeMarket(symbol,prefix){
   const state=Object.fromEntries(keys.map(k=>[k,{size:innerWidth<640?45:122,offset:0}]));
-  return {symbol,prefix,state,series:{},model:{},errors:{},lastUpdate:0,loading:false};
+  const stored=read(prefix+'group');
+  const group=['All','MAs','Oscillators'].includes(stored)?stored:'All';
+  const tick=Number(read(prefix+'tick'))||.01;
+  return {symbol,prefix,state,group,tick,meta:false,series:{},model:{},errors:{},lastUpdate:0,loading:false};
 }
 const eth=makeMarket('ETHUSDT',''),btc=makeMarket('BTCUSDT','btc_');
-let market=eth,hover=null,drag=null,geom=null,timer,meta=false,rateUntil=0;
+if(pin){tf=pin.tf;eth.group=pin.group}
+let market=eth,hover=null,drag=null,geom=null,timer,rateUntil=0;
 const local=location.origin==='http://127.0.0.1:8765';
 const hosted=document.documentElement?.dataset.cloud;
 const hosts=local?['']:['https://data-api.binance.vision','https://api.binance.com'];
@@ -56,7 +56,7 @@ function setSeries(market,k,ds){
   const old=series[k],v=state[k];
   if(old&&v.offset>0) v.offset+=(ds.b.at(-1).t-old.b.at(-1).t)/TR.intervals[k];
   series[k]=ds;
-  model[k]=market===eth?TR.analyze(ds,group,tick):ds;
+  model[k]=TR.analyze(ds,market.group,market.tick);
 }
 let monitorGroup=null, tgLabel='', tgColor='flat';
 function badge(){
@@ -68,7 +68,7 @@ function badge(){
     text.title='Настройки опубликованной версии. Доставка подтверждается в Telegram.';
   }
   const botGroup=monitorGroup||(hosted!=='off'?hosted:null);
-  if(botGroup&&botGroup!==group) {
+  if(botGroup&&botGroup!==eth.group) {
     text.textContent+=' · другая группа';
     text.className='exit';
   }
@@ -85,7 +85,7 @@ async function shared(force){
   const m=res.ok?await res.json():null;
   monitorGroup=m?.group||null;
   if(!m){tgLabel='выключен';tgColor='flat';return false}
-  if(m.tick)tick=m.tick;
+  if(m.tick)eth.tick=m.tick;
   const errors=eth.errors=m.errors;
   let ready=0;
   for(const k of keys){
@@ -118,11 +118,12 @@ async function refresh(force=false){
   $('refresh').disabled=true;
   try{
     if(target===eth&&local&&await shared(force))return;
-    if(target===eth&&!meta){
-      const data=await query('exchangeInfo',{symbol:'ETHUSDT'});
-      const value=+data.symbols?.find(s=>s.symbol==='ETHUSDT')?.filters.find(f=>f.filterType==='PRICE_FILTER')?.tickSize;
-      if(!(value>0))throw Error("Не удалось получить шаг цены ETHUSDT.");
-      tick=value;meta=true;save('tick',tick);
+    if(!target.meta){
+      const {symbol}=target;
+      const data=await query('exchangeInfo',{symbol});
+      const value=+data.symbols?.find(s=>s.symbol===symbol)?.filters.find(f=>f.filterType==='PRICE_FILTER')?.tickSize;
+      if(!(value>0)||!Number.isFinite(value))throw Error('Не удалось получить шаг цены '+symbol+'.');
+      target.tick=value;target.meta=true;save(target.prefix+'tick',value);
     }
     const now=+(await query('time')).serverTime;
     if(!(now>0))throw Error("Не удалось получить время Binance.");
@@ -181,8 +182,8 @@ let typesEnabled=false, comparison=null;
 const pctText=p=>p==null?'—':signed(p,2)+'%';
 function compareEntries(){
   comparison=null;
-  if(!typesEnabled||market!==eth)return;
-  const m=eth.model[tf];
+  if(!typesEnabled)return;
+  const m=market.model[tf];
   $('statsRows').innerHTML='';
   $('sampleNote').textContent='';
   if(!m){$('statsPeriod').textContent='Нет свечей для сравнения';return}
@@ -190,7 +191,7 @@ function compareEntries(){
   const date=t=>new Date(t).toLocaleDateString('ru-RU');
   const since=m.b[EntryStats.warmup];
   const range=since?date(since.t)+' – '+date(m.b.at(-1).t):'Недостаточно истории';
-  const name={All:'Все индикаторы',MAs:'Скользящие средние',Oscillators:'Осцилляторы'}[group];
+  const name={All:'Все индикаторы',MAs:'Скользящие средние',Oscillators:'Осцилляторы'}[market.group];
   $('statsPeriod').textContent=frames[tf]+' · '+name+' · '+range;
   const small=n=>n>0&&n<30;
   const result=p=>'<td class="'+cls(p)+'">'+pctText(p)+'</td>';
@@ -214,11 +215,10 @@ $('statsSide').onchange=()=>{compareEntries();draw()};
 function render(){
   status();
   compareEntries();
-  const {model,errors}=market;
+  const {model,errors,group}=market;
   for(const k of keys){
     const el=$(k);
     el.setAttribute('aria-pressed',k===tf);
-    if(market===btc){el.textContent=frames[k];continue}
     const m=model[k],s=m?.scores.at(-1),x=s?.[group]??NaN;
     const color=cls(Math.abs(x)>.1?x:0),width=Math.abs(x||0)*50;
     el.innerHTML='<div class="line"><b>'+frames[k]+'</b><span class="score '+color+'">'+signed(x)+'</span></div>'+
@@ -237,11 +237,6 @@ function render(){
   $('change').textContent=pc?signed(change,2)+'% · 24 ч':'';
   if(!m){
     for(const id of ['info','event','status','note'])$(id).textContent='';
-    draw();return;
-  }
-  if(market===btc){
-    $('note').textContent='Время '+Intl.DateTimeFormat().resolvedOptions().timeZone+
-      ' · Свечи и объём BTC · Перетащи график для просмотра истории.';
     draw();return;
   }
   const row=m.rows.at(-1),pos=m.pos;
@@ -305,7 +300,7 @@ function draw(){
   let min=Infinity,max=-Infinity,vmax=1;
   for(let i=start;i<=end;i++){
     min=Math.min(min,b[i].l);max=Math.max(max,b[i].h);vmax=Math.max(vmax,b[i].v);
-    const s=m.rows?.[i].stop;
+    const s=m.rows[i].stop;
     if(Number.isFinite(s)){min=Math.min(min,s);max=Math.max(max,s);}
   }
   const pad=(max-min||min*.01)*.135;
@@ -355,18 +350,16 @@ function draw(){
     const height=Math.max(1,44*bar.v/vmax);
     g.fillStyle=col+'62';g.fillRect(u-body/2,vb-height,body,height);
   }
-  if(market===eth){
-    // A single path preserves dashes even on small bars.
-    g.beginPath();
-    let connected=false;
-    for(let i=start;i<=end;i++){
-      const row=m.rows[i],s=row.stop;
-      if(!Number.isFinite(s)){connected=false;continue}
-      if(connected&&!row.entry)g.lineTo(x(i),y(s));else g.moveTo(x(i),y(s));
-      g.lineTo(x(i+1),y(s));connected=true;
-    }
-    g.setLineDash([5,3]);g.lineWidth=1.6;g.strokeStyle=accent;g.stroke();g.setLineDash([]);
+  // A single path preserves dashes even on small bars.
+  g.beginPath();
+  let connected=false;
+  for(let i=start;i<=end;i++){
+    const row=m.rows[i],s=row.stop;
+    if(!Number.isFinite(s)){connected=false;continue}
+    if(connected&&!row.entry)g.lineTo(x(i),y(s));else g.moveTo(x(i),y(s));
+    g.lineTo(x(i+1),y(s));connected=true;
   }
+  g.setLineDash([5,3]);g.lineWidth=1.6;g.strokeStyle=accent;g.stroke();g.setLineDash([]);
   if(end===last){
     const z=b[last],col=z.c>=z.o?buy:sell;
     stroke(left,y(z.c),right,y(z.c),col+'9e',[3,4]);
@@ -378,7 +371,7 @@ function draw(){
   }
   const sz=Math.min(7,Math.max(4,dx));
   let lastTypeX=-Infinity;
-  if(market===eth)for(let i=start;i<=end;i++){
+  for(let i=start;i<=end;i++){
     const e=m.rows[i].entry, u=x(i);
     if(e){
       const tip=e===1?y(b[i].l)+5:y(b[i].h)-5;
@@ -399,12 +392,12 @@ function draw(){
   geom={left,dx,start,end,count,right};
   const hit=hover&&!drag&&hover.x>=left&&hover.x<=right&&hover.y<vb;
   const i=hit?Math.min(end,start+Math.floor((hover.x-left)/dx)):pinned?focus:end;
-  const bar=b[i],row=m.rows?.[i],score=m.scores?.[i];
+  const bar=b[i],row=m.rows[i],score=m.scores[i];
   const live=i===last&&m.live;
-  const tag=live?(m.cached||market.errors[tf]?'Не закрыта на момент снимка':'Текущая свеча'):row?'Рейтинг '+signed(row.signal):'Закрытая свеча';
+  const tag=live?(m.cached||market.errors[tf]?'Не закрыта на момент снимка':'Текущая свеча'):'Рейтинг '+signed(row.signal);
   $('info').innerHTML='<span>'+when(bar.t)+'</span>'+
     ['Откр.','Макс.','Мин.','Закр.'].map((s,j)=>'<span>'+((live&&j===3)?'Цена':s)+' '+fmt(bar['ohlc'[j]])+'</span>').join('')+
-    '<span class="'+(live?'exit':row?cls(TR.direction(row.signal)):'flat')+'">'+tag+'</span>';
+    '<span class="'+(live?'exit':cls(TR.direction(row.signal)))+'">'+tag+'</span>';
   if(hit){
     stroke(x(i),0,x(i),vb,'#8092ad',[3,4]);
     if(hover.y>top&&hover.y<bottom){
@@ -412,9 +405,9 @@ function draw(){
       priceTag(max-(max-min)*(hover.y-top)/(bottom-top),hover.y,'#bccae0');
     }
     const lines=[];
-    if(!row)lines.push('Объём '+fmt(bar.v,3)+' BTC');
+    if(market===btc)lines.push('Объём '+fmt(bar.v,3)+' BTC');
     if(score)lines.push('Средние '+signed(score.MAs)+' · Осц. '+signed(score.Oscillators));
-    if(row?.entry)lines.push('Вход · '+side(row.entry)+' · '+fmt(bar.o));
+    if(row.entry)lines.push('Вход · '+side(row.entry)+' · '+fmt(bar.o));
     const item=comparison?.entries.get(i);
     if(item){
       lines.push(item.type+' · '+EntryStats.names[item.type]);
@@ -422,9 +415,9 @@ function draw(){
         item.pending?'Выход ещё не подтверждён':'Сделка открыта');
       if(i<EntryStats.warmup)lines.push('Первые 200 свечей · вне таблицы');
     }
-    for(const e of row?.exits||[])lines.push(e.why+' · '+fmt(e.close)+(live&&e.why!=='Разворот'?' (предв.)':''));
-    if(row?.d)lines.push(side(row.d)+' · '+(row.active?'Трейлинг ':'Стоп ')+fmt(row.stop));
-    if(row?.order)lines.push('Следующее открытие → '+side(row.order));
+    for(const e of row.exits)lines.push(e.why+' · '+fmt(e.close)+(live&&e.why!=='Разворот'?' (предв.)':''));
+    if(row.d)lines.push(side(row.d)+' · '+(row.active?'Трейлинг ':'Стоп ')+fmt(row.stop));
+    if(row.order)lines.push('Следующее открытие → '+side(row.order));
     if(!lines.length)lines.push('Свеча ещё формируется');
     const tip=$('hover');tip.innerHTML=lines.join('<br>');tip.hidden=false;
     tip.style.left=Math.max(4,Math.min(W-tip.offsetWidth-4,x(i)<W/2?x(i)+16:x(i)-tip.offsetWidth-16))+'px';
@@ -472,9 +465,9 @@ window.addEventListener('hashchange',()=>{
   hover=null;drag=null;
   if(pin){
     tf=pin.tf;recenter=true;
-    if(group!==pin.group){
-      group=pin.group;
-      $('group').value=group;
+    if(eth.group!==pin.group){
+      eth.group=pin.group;
+      $('group').value=eth.group;
       for(const k of keys)if(eth.series[k])setSeries(eth,k,eth.series[k]);
     }
   }
@@ -483,8 +476,8 @@ window.addEventListener('hashchange',()=>{
 });
 $('refresh').onclick=()=>refresh(true);
 $('group').onchange=()=>{
-  clearPin();group=$('group').value;save('group',group);
-  for(const k of keys)if(eth.series[k])setSeries(eth,k,eth.series[k]);
+  clearPin();market.group=$('group').value;save(market.prefix+'group',market.group);
+  for(const k of keys)if(market.series[k])setSeries(market,k,market.series[k]);
   render();
 };
 document.addEventListener('visibilitychange',()=>{
@@ -501,9 +494,10 @@ function switchMarket(next){
   market=next;
   hover=null;drag=null;
   $('pair').value=market.symbol;
+  $('group').value=market.group;
   $('viewer').className=market===btc?'bitcoin':'';
-  document.title=market===btc?'BTC / USDT · Binance Spot':'ETH / USDT · Technical Ratings';
-  canvas.setAttribute('aria-label',market===btc?'Свечи BTCUSDT и объём':'Свечи ETHUSDT, входы и выходы стратегии');
+  document.title=market===btc?'BTC / USDT · Technical Ratings':'ETH / USDT · Technical Ratings';
+  canvas.setAttribute('aria-label','Свечи '+market.symbol+', входы и выходы стратегии');
   for(const k of keys){
     if(market.series[k])continue;
     try{

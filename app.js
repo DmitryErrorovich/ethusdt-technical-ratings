@@ -152,7 +152,14 @@ async function refresh(force=false){
     }
   }
 }
+// Browsers can restore old select values without a change event.
+function syncSelectors(){
+  if($('pair').value!==market.symbol)$('pair').value=market.symbol;
+  if($('group').value!==market.group)$('group').value=market.group;
+}
+window.addEventListener('pageshow',syncSelectors);
 function status(){
+  syncSelectors();
   if(market===eth)badge();
   $('refresh').disabled=market.loading;
   const {series,errors,lastUpdate}=market;
@@ -493,8 +500,6 @@ function switchMarket(next){
   if(next===btc)clearPin();
   market=next;
   hover=null;drag=null;
-  $('pair').value=market.symbol;
-  $('group').value=market.group;
   $('viewer').className=market===btc?'bitcoin':'';
   document.title=market===btc?'BTC / USDT · Technical Ratings':'ETH / USDT · Technical Ratings';
   canvas.setAttribute('aria-label','Свечи '+market.symbol+', входы и выходы стратегии');

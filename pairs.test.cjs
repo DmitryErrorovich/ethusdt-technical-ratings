@@ -117,3 +117,19 @@ test('late BTC responses cannot replace the active ETH chart or inherit its rati
   assert.equal(run('btc.model[tf].rows.at(-2).signal'),run('btc.model[tf].scores.at(-1).All'));
   assert.equal(nodes.refresh.disabled,false);
 });
+
+test('restoring form fields without change events cannot mislabel chart signals',async()=>{
+  const {events,nodes,select,run}=viewer();
+  await settled();
+  nodes.pair.value='BTCUSDT';
+  nodes.group.value='MAs';
+  events.pageshow();
+  assert.equal(nodes.pair.value,'ETHUSDT');
+  assert.equal(nodes.group.value,'All');
+  select('BTCUSDT');
+  await settled();
+  nodes.pair.value='ETHUSDT';
+  run('render()');
+  assert.equal(nodes.pair.value,'BTCUSDT');
+  assert.match(nodes.symbol.textContent,/BTCUSDT/);
+});

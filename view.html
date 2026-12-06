@@ -125,7 +125,7 @@ details{margin-top:16px;line-height:1.65}summary{cursor:pointer;width:fit-conten
         <path stroke-width="2.5" d="M21 8V14M26 8V14M21 34V40M26 34V40"/>
       </g>
     </svg>
-    <div><h1 class="picker"><select id="pair" aria-label="Торговая пара"><option value="ETHUSDT">ETH / USDT</option><option value="BTCUSDT">BTC / USDT</option></select></h1><small>Binance Spot</small></div>
+    <div><h1 class="picker"><select id="pair" autocomplete="off" aria-label="Торговая пара"><option value="ETHUSDT">ETH / USDT</option><option value="BTCUSDT">BTC / USDT</option></select></h1><small>Binance Spot</small></div>
     <span id="price">—</span><span id="change" title="Изменение относительно закрытия 24 часа назад, с точностью до 15 минут"></span>
   </div>
   <div class="actions"><button id="telegram">Telegram · настроить</button><small class="btcOnly">BTC · без Telegram</small><span id="connection" class="conn" role="status">Подключение…</span>
@@ -133,7 +133,7 @@ details{margin-top:16px;line-height:1.65}summary{cursor:pointer;width:fit-conten
 </header>
 <div id="error" hidden role="alert"></div>
 <div class="barheader"><div><b>Technical Ratings</b> <small class="sub"> · по закрытым свечам</small></div>
-<label class="group"><span>Группа</span><select id="group" aria-label="Индикаторы рейтинга">
+<label class="group"><span>Группа</span><select id="group" autocomplete="off" aria-label="Индикаторы рейтинга">
 <option value="All">Все индикаторы</option><option value="MAs">Скользящие средние</option><option value="Oscillators">Осцилляторы</option></select></label></div>
 <nav id="frames" class="frames" aria-label="Интервал графика"></nav>
 <section class="box">

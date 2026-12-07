@@ -3,6 +3,7 @@
 const http=require('node:http');
 const fs=require('node:fs');
 const {execFile}=require('node:child_process');
+const archive=require('./history.cjs');
 const option=process.argv[2];
 if(process.argv.length>3 || (option && !['--telegram','--setup'].includes(option))){
   console.error('Запуск · node start.cjs [--telegram | --setup]');
@@ -23,6 +24,19 @@ const server=http.createServer(async(req,res)=>{
       if(req.headers['sec-fetch-site']==='cross-site')return reject(403);
       res.writeHead(200,{'Content-Type':'application/json','X-Content-Type-Options':'nosniff'});
       return res.end(JSON.stringify(worker?worker.snapshot():null));
+    }
+    if(pathname==='/history'){
+      if(req.headers['sec-fetch-site']==='cross-site')return reject(403);
+      const symbol=q.get('symbol'),interval=q.get('interval');
+      const query=async(name,params={})=>{
+        const response=await fetch('https://data-api.binance.vision/api/v3/'+name+'?'+new URLSearchParams(params),
+          {signal:AbortSignal.timeout(20000),redirect:'error'});
+        if(!response.ok)throw Error('Binance HTTP '+response.status);
+        return response.json();
+      };
+      const result=await archive.load(query,symbol,interval);
+      res.writeHead(200,{'Content-Type':'application/json','X-Content-Type-Options':'nosniff'});
+      return res.end(JSON.stringify(archive.compact(result)));
     }
     if(!['/api/v3/klines','/api/v3/time','/api/v3/exchangeInfo'].includes(pathname))return reject(404);
     if(req.headers['sec-fetch-site']==='cross-site')return reject(403);

@@ -4,7 +4,7 @@
 // when the user explicitly asks to navigate to a trade.
 function createReview(){
   let enabled=false,selection=null,indices=[],index=-1,scope='';
-  const sources={};
+  const sources={},archives={};
   const labels=['Все','Совпадает','Нейтрально','Против','С рейтингом'];
   const groupName={All:'Общий рейтинг',MAs:'Средние',Oscillators:'Осцилляторы'};
   const date=t=>new Date(t).toLocaleDateString('ru-RU');
@@ -22,6 +22,32 @@ function createReview(){
     const saved=targetValues[tf]??read('targetPct_'+tf);
     targetInput.value=Number.isFinite(parsePercent(saved))?saved:String(ReviewData.defaultTarget(TR.intervals[tf]));
     targetFrame=tf;
+  }
+  function getArchive(){
+    if(!hosted&&!local)return {short:true};
+    const key=market.symbol+'/'+tf,cache=archives[key]??={models:{}};
+    if(cache.series&&!cache.models[market.group])
+      cache.models[market.group]=TR.analyze(cache.series,market.group,market.tick);
+    if(cache.series||cache.loading||Date.now()<cache.retry)return cache;
+    cache.loading=true;
+    const url=(hosted?'/api/history':'/history')+'?'+new URLSearchParams({symbol:market.symbol,interval:tf});
+    fetch(url,{cache:'default',signal:AbortSignal.timeout(65000)}).then(async response=>{
+      const payload=await response.json();
+      if(!response.ok)throw Error(payload.error||'Архив недоступен.');
+      const b=payload.b.map(x=>({t:+x[0],o:+x[1],h:+x[2],l:+x[3],c:+x[4],v:+x[5]}));
+      const checked=TR.validate(b),step=TR.intervals[tf];
+      if(checked.irregular||checked.step!==step)throw Error('В архиве пропущены свечи.');
+      cache.series={b:checked.b,live:!!payload.live,updated:+payload.updated};
+      cache.models={};
+      cache.error='';
+    }).catch(error=>{
+      cache.error=error.message;
+      cache.retry=Date.now()+60000;
+    }).finally(()=>{
+      cache.loading=false;
+      if(enabled)update();
+    });
+    return cache;
   }
 
   // Load just the necessary BTC interval when inspecting ETH. This cache
@@ -66,7 +92,7 @@ function createReview(){
     const days=Math.floor(mins/1440),hours=Math.floor(mins%1440/60),rest=mins%60;
     return [days&&days+' д',hours&&hours+' ч',rest&&rest.toLocaleString('ru-RU')+' мин'].filter(Boolean).join(' ')||'0 мин';
   }
-  function showTarget({target,d}){
+  function showTarget({target,d},archive){
     $('reviewTargetResults').hidden=!target;
     targetInput.setAttribute('aria-invalid',String(!target));
     if(!target){
@@ -89,7 +115,13 @@ function createReview(){
     const sideName=d>0?'лонги':'шорты';
     $('reviewTargetBasis').textContent=market.symbol+' · '+frames[tf]+' · '+groupName[market.group]+
       ' · все прошлые '+sideName+', закрытые до этого входа.'+
-      (ambiguous?' Диапазон учитывает свечи, где порядок касания и выхода неизвестен.':'');
+      (ambiguous?' Диапазон учитывает свечи, где порядок касания и выхода неизвестен.':'')+
+      (archive?.models?.[market.group]?
+        ' Расширенная история '+(target.sourceFirst==null?'без подходящих сделок':
+          date(target.sourceFirst)+' – '+date(target.sourceLast))+'.':
+       archive?.loading?' Пока показана история графика. Расширенная история загружается…':
+       archive?.error?' Показана история графика. '+archive.error:
+       archive?.short?' Показана загруженная история графика.':'');
   }
   function history(data,withPeer){
     const {groups,category,first,last,d}=data;
@@ -144,6 +176,9 @@ function createReview(){
     const period=$('reviewPeriod').value;
     syncTargetInput();
     const data=ReviewData.review(m,index,cache?.data,withPeer?TR.intervals[key]:0,period,TR.intervals[tf],parsePercent(targetInput.value));
+    const archive=getArchive(),archiveModel=archive.models?.[market.group];
+    if(archiveModel)data.target=ReviewData.targetFromArchive(archiveModel,m.b[index].t,data.d,
+      ReviewData.entryPrice(m,index),TR.intervals[tf],parsePercent(targetInput.value));
     const {d,signal,score,type,peer,category,groups}=data;
     $('reviewTitle').textContent=(fallback?'Показан последний вход · ':'')+
       side(d)+' · '+EntryStats.names[type]+' · '+stamp(m.b[index].t)+' · '+fmt(m.b[index].o)+' USDT';
@@ -168,7 +203,7 @@ function createReview(){
     }
     const range=period==='recent'?'Поздняя половина · ':period==='early'?'Ранняя половина · ':'До входа · ';
     $('reviewSample').textContent=category?range+summary(groups[category]):'Без рейтинга BTC группа не определена.';
-    showTarget(data);
+    showTarget(data,archive);
     history(data,withPeer);
   }
   function select(i,center){
@@ -192,8 +227,11 @@ function createReview(){
   targetInput.oninput=()=>{
     const m=market.model[tf];
     if(!enabled||index<0||!m)return;
-    const target=ReviewData.targetForEntry(m,index,TR.intervals[tf],parsePercent(targetInput.value));
-    showTarget({target,d:m.rows[index].entry});
+    const pct=parsePercent(targetInput.value),archive=getArchive(),archiveModel=archive.models?.[market.group];
+    const target=archiveModel?ReviewData.targetFromArchive(archiveModel,m.b[index].t,m.rows[index].entry,
+      ReviewData.entryPrice(m,index),TR.intervals[tf],pct):
+      ReviewData.targetForEntry(m,index,TR.intervals[tf],pct);
+    showTarget({target,d:m.rows[index].entry},archive);
     if(target){
       targetValues[tf]=targetInput.value.trim();
       save('targetPct_'+tf,targetValues[tf]);

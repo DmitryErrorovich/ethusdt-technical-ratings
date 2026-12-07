@@ -64,10 +64,19 @@ const ReviewData=((stats)=>{
   function priorTrades(m,i){
     return m.trades.filter(tr=>tr.d===m.rows[i].entry&&tr.start>=stats.warmup&&tr.end<i);
   }
-  function targetForEntry(m,i,barMs,pct,prior=priorTrades(m,i)){
+  function entryPrice(m,i){
     const row=m.rows[i];
-    const entry=row.open??row.exits.find(tr=>tr.start===i)?.open??m.b[i].o;
-    return targetSummary(m,prior,barMs,entry,row.entry,pct);
+    return row.open??row.exits.find(tr=>tr.start===i)?.open??m.b[i].o;
+  }
+  function targetForEntry(m,i,barMs,pct,prior=priorTrades(m,i)){
+    return targetSummary(m,prior,barMs,entryPrice(m,i),m.rows[i].entry,pct);
+  }
+  function targetFromArchive(m,before,d,entry,barMs,pct){
+    const prior=m.trades.filter(tr=>tr.d===d&&tr.start>=stats.warmup&&m.b[tr.end].t<before);
+    const target=targetSummary(m,prior,barMs,entry,d,pct);
+    if(!target)return null;
+    return {...target,sourceFirst:prior.length?m.b[prior[0].start].t:null,
+      sourceLast:prior.length?m.b[prior.at(-1).start].t:null};
   }
 
   // With a context step, group ETH trades by BTC bias. Otherwise group
@@ -95,6 +104,6 @@ const ReviewData=((stats)=>{
       first:prior.length?m.b[prior[0].start].t:null,last:prior.length?m.b[prior.at(-1).start].t:null,
       groups:groups.map(stats.metrics)};
   }
-  return {context,review,targetSummary,targetForEntry,defaultTarget};
+  return {context,review,targetSummary,targetForEntry,targetFromArchive,entryPrice,defaultTarget};
 })(typeof module==='undefined'?EntryStats:require('./entry-stats.js'));
 if(typeof module!=='undefined')module.exports=ReviewData;

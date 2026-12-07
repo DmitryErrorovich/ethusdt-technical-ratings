@@ -7,7 +7,7 @@ const {intervals,analyze}=require('./core.js');
 const {compare}=require('./entry-stats.js');
 const now=1740000000000, settled=()=>new Promise(setImmediate);
 
-function viewer({trend=false,local=false,waitForBTC=Promise.resolve(),cache={}}={}){
+function viewer({trend=false,local=false,hosted=false,waitForBTC=Promise.resolve(),cache={}}={}){
   const nodes={},events={},requests=[];
   const element=()=>({
     clientWidth:360,clientHeight:400,style:{},setAttribute(){},setPointerCapture(){},
@@ -18,7 +18,7 @@ function viewer({trend=false,local=false,waitForBTC=Promise.resolve(),cache={}}=
   for(const [,id] of html.matchAll(/ id="([^"]+)"/g))nodes[id]=element();
   const location={origin:local?'http://127.0.0.1:8765':'null'};
   const context=vm.createContext({
-    document:{...element(),createElement:element,getElementById:id=>nodes[id]},
+    document:{...element(),documentElement:{dataset:hosted?{cloud:'All'}:{}},createElement:element,getElementById:id=>nodes[id]},
     window:element(),location,innerWidth:375,devicePixelRatio:1,
     setTimeout(){},clearTimeout(){},setInterval(){},URLSearchParams,AbortController,AbortSignal,
     localStorage:{setItem(k,v){cache[k]=v},getItem:k=>cache[k]||null},
@@ -28,6 +28,16 @@ function viewer({trend=false,local=false,waitForBTC=Promise.resolve(),cache={}}=
       requests.push([endpoint,symbol]);
       const reply=data=>({ok:true,json:async()=>data});
       if(endpoint==='monitor')return reply(null);
+      if(endpoint==='history'){
+        const interval=p.get('interval'),step=intervals[interval],n=1600;
+        const b=Array.from({length:n},(_,i)=>{
+          const t=now-now%step-(n-1-i)*step,k=t/step;
+          const mid=symbol==='BTCUSDT'?70000:2000;
+          const price=mid*(1+.07*Math.sin(k/19)+.025*Math.cos(k/7));
+          return [t,price,price+mid*.006,price-mid*.006,price,5];
+        });
+        return reply({b,live:true,updated:now});
+      }
       if(endpoint==='time')return reply({serverTime:now});
       const tickSize=symbol==='BTCUSDT'?'.25':'.01';
       if(endpoint==='exchangeInfo')return reply({symbols:[{symbol,filters:[{filterType:'PRICE_FILTER',tickSize}]}]});
@@ -97,6 +107,18 @@ test('BTC shows the same strategy on its own candles without contacting the moni
   assert.equal(reopened.run('market.tick'),.25);
   assert.equal(reopened.run('market.model[tf].b.at(-1).c'),70000);
   await settled();
+});
+
+test('hosted target review replaces the chart sample with a separate long archive',async()=>{
+  const {nodes,requests,run}=viewer({trend:true,hosted:true});
+  await settled();
+  const original=structuredClone(run('market.model[tf]'));
+  nodes.review.onclick();
+  await settled();await settled();
+  assert.ok(requests.some(([endpoint])=>endpoint==='history'));
+  assert.match(nodes.reviewTargetBasis.textContent,/Расширенная история/);
+  assert.ok(!nodes.reviewTargetBasis.textContent.includes('Пока показана'));
+  assert.deepEqual(structuredClone(run('market.model[tf]')),original);
 });
 
 test('late BTC responses cannot replace the active ETH chart or inherit its rating group',async()=>{

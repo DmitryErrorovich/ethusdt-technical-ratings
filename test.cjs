@@ -74,3 +74,21 @@ for (const [tf,step] of Object.entries(T.intervals)) test('Rolling history, pagi
   bars.splice(130,1);
   await a.rejects(T.sync(q,tf,null,bars.at(-1)[0]+2),/пропущены/);
 });
+test('Long research history loads the requested range without changing the rolling window',async()=>{
+  const step=T.intervals['1h'],t0=Date.UTC(2025,0,1),count=2501;
+  const bars=Array.from({length:count},(_,i)=>[t0+i*step,100,103,98,102,20,t0+(i+1)*step-1]);
+  const calls=[];
+  const q=async(path,p)=>{
+    calls.push({...p});
+    return bars.filter(row=>row[0]<=p.endTime).slice(-p.limit);
+  };
+  const now=bars.at(-1)[0]+1;
+  const archive=await T.history(q,'1h',now,count);
+  a.equal(archive.b.length,count);
+  a.equal(archive.b[0].t,t0);
+  a.equal(archive.b.at(-1).t,bars.at(-1)[0]);
+  a.deepEqual(calls.map(x=>x.limit).sort((x,y)=>y-x),[1000,1000,501]);
+  const rolling=await T.sync(q,'1h',null,now);
+  a.equal(rolling.b.length,2501);
+  a.equal(archive.b.length,count);
+});

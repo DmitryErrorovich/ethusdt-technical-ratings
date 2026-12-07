@@ -248,6 +248,36 @@ const TR = (() => {
     if(b.length>6000)b.splice(0,b.length-3000);
     return {b,live:now<last.t+step,updated:now};
   }
-  return {names,ratings,atr,direction,simulate,analyze,validate,intervals,sync};
+  // Long, read-only archive for research panels. It is intentionally separate
+  // from sync(), whose 3000-bar window drives the chart and live signals.
+  async function history(query,interval,now,count){
+    const step=intervals[interval];
+    if(!step||!Number.isSafeInteger(now)||now<=0||!Number.isInteger(count)||count<200||count>60000)
+      throw Error('Некорректный диапазон архива.');
+    const pages=Math.ceil(count/1000),chunks=Array(pages);
+    let cursor=0;
+    async function worker(){
+      while(cursor<pages){
+        const page=cursor++,limit=Math.min(1000,count-page*1000);
+        const endTime=now-page*1000*step;
+        const arr=await query('klines',{interval,endTime,limit});
+        if(!Array.isArray(arr)||!arr.length)throw Error('Пустой ответ Binance.');
+        chunks[page]=arr;
+      }
+    }
+    await Promise.all(Array.from({length:Math.min(6,pages)},worker));
+    const map=new Map();
+    for(const arr of chunks)for(const x of arr){
+      const [t,o,h,l,c,v,end]=x.slice(0,7).map(Number);
+      if(!ok(v)||end!==t+step-1||t%step||t>now)throw Error('Неверное время или объём свечи.');
+      map.set(t,{t,o,h,l,c,v});
+    }
+    const {b,irregular,step:actual}=validate([...map.values()]);
+    const last=b.at(-1);
+    if(actual!==step||irregular)throw Error('В архиве пропущены свечи.');
+    if(now-last.t>=step+20000||last.t>now)throw Error('На бирже нет свежей свечи.');
+    return {b,live:now<last.t+step,updated:now};
+  }
+  return {names,ratings,atr,direction,simulate,analyze,validate,intervals,sync,history};
 })();
 if(typeof module!=='undefined')module.exports=TR;

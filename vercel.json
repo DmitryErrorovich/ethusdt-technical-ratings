@@ -5,6 +5,9 @@
   "outputDirectory": "dist",
   "regions": ["fra1"],
   "functions": {
+    "api/history.js": {
+      "maxDuration": 60
+    },
     "api/pulse.js": {
       "maxDuration": 120,
       "experimentalTriggers": [{ "type": "queue/v2beta", "topic": "eth-watch" }]

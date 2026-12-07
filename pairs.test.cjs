@@ -193,3 +193,42 @@ test('missing peer data cannot suppress ETH entries; closing an in-flight review
   assert.ok(nodes.reviewTargetCount.textContent);
   assert.ok(nodes.reviewTitle.textContent.includes('USDT'));
 });
+
+test('editing a target recalculates in place and remembers each timeframe across reloads',async()=>{
+  const {nodes,cache,run,requests,select}=viewer({trend:true});
+  await settled();
+  nodes.review.onclick();await settled();
+  const input=nodes.reviewTargetPct;
+  const set=text=>{input.value=text;input.oninput()};
+  const model=structuredClone(run('market.model[tf]'));
+  const selected=run('review.index'),history=nodes.reviewRows.innerHTML,requestCount=requests.length;
+  assert.equal(input.value,'5');
+  set('0,75');
+  assert.match(nodes.reviewTargetTitle.textContent,/0,75%$/);
+  const sameEntry=require('./review-data.js').targetForEntry(model,selected,intervals['15m'],.75);
+  assert.ok(nodes.reviewTargetPrice.textContent.includes(sameEntry.price.toLocaleString('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2})));
+  assert.ok(nodes.reviewTargetCount.textContent.includes(sameEntry.hits+' из '+sameEntry.n));
+  assert.equal(nodes.reviewTargetResults.hidden,false);
+  for(const raw of ['','0','-2','1x','1,2.3']){
+    set(raw);
+    assert.ok(nodes.reviewTargetError.textContent);
+    assert.equal(nodes.reviewTargetResults.hidden,true);
+    assert.equal(nodes.reviewTargetPrice.textContent,'');
+    run('review.update()');assert.equal(input.value,raw);
+  }
+  assert.equal(requests.length,requestCount);
+  assert.equal(run('review.index'),selected);
+  assert.equal(nodes.reviewRows.innerHTML,history);
+  assert.deepEqual(structuredClone(run('market.model[tf]')),model);
+  nodes['1h'].onclick();assert.equal(input.value,'15');
+  set('2.25');assert.match(nodes.reviewTargetTitle.textContent,/2,25%$/);
+  nodes['4h'].onclick();assert.equal(input.value,'25');
+  nodes['15m'].onclick();assert.equal(input.value,'0,75');
+  select('BTCUSDT');await settled();
+  assert.equal(input.value,'0,75');
+  assert.ok(nodes.reviewTargetBasis.textContent.startsWith('BTCUSDT'));
+  const next=viewer({trend:true,cache});await settled();
+  next.nodes.review.onclick();await settled();
+  assert.equal(next.nodes.reviewTargetPct.value,'0,75');
+  next.nodes['1h'].onclick();assert.equal(next.nodes.reviewTargetPct.value,'2.25');
+});

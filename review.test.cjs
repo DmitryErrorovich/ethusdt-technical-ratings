@@ -86,6 +86,11 @@ test('historical target includes all eligible completed trades before selection,
   assert.deepEqual([r.n,r.hits,r.ambiguous,r.low,r.high],[5,2,1,40,60]);
   assert.deepEqual([r.medianFrom,r.medianTo],[step/2,step]);
   assert.ok(Math.abs(r.price-97*1.15)<1e-10);
+  const custom=review(m,212,null,step,'all',step,1.5).target;
+  assert.deepEqual([custom.n,custom.hits,custom.low,custom.high],[5,5,100,100]);
+  assert.deepEqual([custom.medianFrom,custom.medianTo],[0,step]);
+  const distant=review(m,212,null,step,'all',step,120).target;
+  assert.deepEqual([distant.n,distant.hits,distant.low,distant.medianFrom],[5,0,0,null]);
   for(const period of ['early','recent']){
     assert.deepEqual(review(m,212,btc,step,period,step).target,r);
   }

@@ -9,6 +9,20 @@ function createReview(){
   const groupName={All:'Общий рейтинг',MAs:'Средние',Oscillators:'Осцилляторы'};
   const date=t=>new Date(t).toLocaleDateString('ru-RU');
   const stamp=t=>date(t)+' '+clock(t);
+  const targetInput=$('reviewTargetPct'),targetValues={};
+  let targetFrame=null;
+  function parsePercent(raw){
+    const text=typeof raw==='string'?raw.trim():'';
+    if(!/^(?:\d+(?:[.,]\d*)?|[.,]\d+)$/.test(text))return NaN;
+    const value=Number(text.replace(',','.'));
+    return Number.isFinite(value)&&value>0?value:NaN;
+  }
+  function syncTargetInput(){
+    if(targetFrame===tf)return;
+    const saved=targetValues[tf]??read('targetPct_'+tf);
+    targetInput.value=Number.isFinite(parsePercent(saved))?saved:String(ReviewData.defaultTarget(TR.intervals[tf]));
+    targetFrame=tf;
+  }
 
   // Load just the necessary BTC interval when inspecting ETH. This cache
   // is private to the panel: it never replaces either chart's model.
@@ -53,8 +67,19 @@ function createReview(){
     return [days&&days+' д',hours&&hours+' ч',rest&&rest.toLocaleString('ru-RU')+' мин'].filter(Boolean).join(' ')||'0 мин';
   }
   function showTarget({target,d}){
+    $('reviewTargetResults').hidden=!target;
+    targetInput.setAttribute('aria-invalid',String(!target));
+    if(!target){
+      $('reviewTargetTitle').textContent='Цель до выхода';
+      $('reviewTargetPrice').textContent='';
+      const pct=parsePercent(targetInput.value);
+      $('reviewTargetError').textContent=!Number.isFinite(pct)?'Введи процент больше нуля, например 1,5.':
+        d<0&&pct>100?'Для шорта укажи снижение до 100%.':'Для расчёта укажи меньший процент.';
+      return;
+    }
+    $('reviewTargetError').textContent='';
     const {pct,price,n,hits,ambiguous,low,high,medianFrom,medianTo}=target;
-    $('reviewTargetTitle').textContent='Цель до выхода · '+(d>0?'+':'−')+pct+'%';
+    $('reviewTargetTitle').textContent='Цель до выхода · '+(d>0?'+':'−')+String(pct).replace('.',',')+'%';
     $('reviewTargetPrice').textContent='Для выбранного входа ≈ '+fmt(price)+' USDT';
     $('reviewTargetRate').textContent=n?fmt(low,1)+(ambiguous?'–'+fmt(high,1):'')+'%':'—';
     $('reviewTargetCount').textContent=n?'Подтверждено '+hits+' из '+n+
@@ -117,7 +142,8 @@ function createReview(){
     const key=tf==='4h'?'4h':'1h';
     const cache=withPeer?getSource(key,m):null;
     const period=$('reviewPeriod').value;
-    const data=ReviewData.review(m,index,cache?.data,withPeer?TR.intervals[key]:0,period,TR.intervals[tf]);
+    syncTargetInput();
+    const data=ReviewData.review(m,index,cache?.data,withPeer?TR.intervals[key]:0,period,TR.intervals[tf],parsePercent(targetInput.value));
     const {d,signal,score,type,peer,category,groups}=data;
     $('reviewTitle').textContent=(fallback?'Показан последний вход · ':'')+
       side(d)+' · '+EntryStats.names[type]+' · '+stamp(m.b[index].t)+' · '+fmt(m.b[index].o)+' USDT';
@@ -163,6 +189,16 @@ function createReview(){
     update();draw();
   };
   $('reviewPeriod').onchange=update;
+  targetInput.oninput=()=>{
+    const m=market.model[tf];
+    if(!enabled||index<0||!m)return;
+    const target=ReviewData.targetForEntry(m,index,TR.intervals[tf],parsePercent(targetInput.value));
+    showTarget({target,d:m.rows[index].entry});
+    if(target){
+      targetValues[tf]=targetInput.value.trim();
+      save('targetPct_'+tf,targetValues[tf]);
+    }
+  };
   $('reviewPrev').onclick=()=>select(indices[indices.indexOf(index)-1],true);
   $('reviewNext').onclick=()=>select(indices[indices.indexOf(index)+1],true);
   $('reviewFocus').onclick=()=>select(index,true);

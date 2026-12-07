@@ -15,14 +15,16 @@ const ReviewData=((stats)=>{
   }
 
   const targetsByMinutes={15:5,60:15,240:25};
+  const defaultTarget=barMs=>targetsByMinutes[barMs/60000];
   const targetPrice=(entry,d,pct)=>entry*(1+d*pct/100);
 
   // A candle identifies a time window for a wick. Only the open is timed exactly.
   function firstTouch(m,trade,pct,barMs){
     const {start,end,d,why}=trade;
     const level=targetPrice(trade.open,d,pct);
+    if(!Number.isFinite(level))return null;
     const epsilon=Number.EPSILON*level*8;
-    const reached=price=>d*(price-level)>=-epsilon;
+    const reached=price=>d*(price-trade.open)>0&&d*(price-level)>=-epsilon;
     for(let i=start;i<=end;i++){
       const bar=m.b[i],from=bar.t-m.b[start].t;
       if(reached(bar.o))return {from,to:from};
@@ -43,9 +45,9 @@ const ReviewData=((stats)=>{
     return null;
   }
 
-  function targetSummary(m,trades,barMs,entry,d){
-    const pct=targetsByMinutes[barMs/60000];
-    if(!pct)return null;
+  function targetSummary(m,trades,barMs,entry,d,pct=defaultTarget(barMs)){
+    const price=targetPrice(entry,d,pct);
+    if(!Number.isFinite(pct)||pct<=0||!Number.isFinite(price)||price<0)return null;
     let ambiguous=0;
     const earliest=[],latest=[];
     for(const trade of trades){
@@ -54,23 +56,30 @@ const ReviewData=((stats)=>{
       else if(touch){earliest.push(touch.from);latest.push(touch.to)}
     }
     const n=trades.length,hits=earliest.length;
-    return {pct,price:targetPrice(entry,d,pct),n,hits,ambiguous,
+    return {pct,price,n,hits,ambiguous,
       low:n?100*hits/n:null,high:n?100*(hits+ambiguous)/n:null,
       medianFrom:stats.metrics(earliest).median,medianTo:stats.metrics(latest).median};
   }
 
+  function priorTrades(m,i){
+    return m.trades.filter(tr=>tr.d===m.rows[i].entry&&tr.start>=stats.warmup&&tr.end<i);
+  }
+  function targetForEntry(m,i,barMs,pct,prior=priorTrades(m,i)){
+    const row=m.rows[i];
+    const entry=row.open??row.exits.find(tr=>tr.start===i)?.open??m.b[i].o;
+    return targetSummary(m,prior,barMs,entry,row.entry,pct);
+  }
+
   // With a context step, group ETH trades by BTC bias. Otherwise group
   // BTC trades by the existing entry types. No re-simulation or future exits.
-  function review(m,i,source,step,period,barMs){
+  function review(m,i,source,step,period,barMs,pct){
     const d=m.rows[i]?.entry;
     if(!d||!m.scores[i-1])return null;
     const type=stats.type(m.rows,i);
     const peer=step?context(source,step,m.b[i].t,d):null;
     const category=step?(peer?.category??null):type;
-    let prior=m.trades.filter(tr=>tr.d===d&&tr.start>=stats.warmup&&tr.end<i);
-    const row=m.rows[i];
-    const entry=row.open??row.exits.find(tr=>tr.start===i)?.open??m.b[i].o;
-    const target=targetSummary(m,prior,barMs,entry,d);
+    let prior=priorTrades(m,i);
+    const target=targetForEntry(m,i,barMs,pct,prior);
     const cut=Math.floor(prior.length/2);
     if(period==='early')prior=prior.slice(0,cut);
     if(period==='recent')prior=prior.slice(cut);
@@ -86,6 +95,6 @@ const ReviewData=((stats)=>{
       first:prior.length?m.b[prior[0].start].t:null,last:prior.length?m.b[prior.at(-1).start].t:null,
       groups:groups.map(stats.metrics)};
   }
-  return {context,review,targetSummary};
+  return {context,review,targetSummary,targetForEntry,defaultTarget};
 })(typeof module==='undefined'?EntryStats:require('./entry-stats.js'));
 if(typeof module!=='undefined')module.exports=ReviewData;

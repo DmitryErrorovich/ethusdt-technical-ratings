@@ -68,6 +68,10 @@ html[data-cloud] .onlyLocal,html:not([data-cloud]) .onlyCloud{display:none}
 .reviewTarget h3{margin:0;font-size:13px;font-weight:650}
 .reviewTarget .reviewGrid{margin-top:6px}
 .reviewTarget .targetValue{font-size:17px;font-variant-numeric:tabular-nums}
+.targetField{display:inline-flex;align-items:center;gap:6px;color:var(--dim)}
+.targetField input{width:7.5ch;padding:4px 7px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);font:inherit}
+.targetField input:focus-visible{outline:2px solid var(--sel);outline-offset:2px}
+.targetField input[aria-invalid=true]{border-color:var(--exit)}
 #reviewPanel details{margin-top:7px}
 #reviewPanel summary{color:var(--sel)}
 #reviewPanel .currentType{background:#252c48}
@@ -197,12 +201,19 @@ details{margin-top:16px;line-height:1.65}summary{cursor:pointer;width:fit-conten
       <div><b id="reviewPeer"></b><small id="reviewTime"></small><small id="reviewSample"></small></div>
     </div>
     <section class="reviewTarget" aria-labelledby="reviewTargetTitle">
-      <div class="statsHead"><h3 id="reviewTargetTitle"></h3><small id="reviewTargetPrice"></small></div>
-      <div class="reviewGrid">
-        <div><small>Достигали цели до выхода</small><b class="targetValue" id="reviewTargetRate"></b><small id="reviewTargetCount"></small></div>
-        <div><small>Медиана времени до первого касания</small><b class="targetValue" id="reviewTargetTime"></b><small id="reviewTargetTimeNote"></small></div>
+      <div class="statsHead">
+        <h3 id="reviewTargetTitle"></h3>
+        <label class="targetField">Цель, % <input id="reviewTargetPct" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" aria-describedby="reviewTargetError"></label>
+        <small id="reviewTargetPrice"></small>
       </div>
-      <div class="statsNote" id="reviewTargetBasis"></div>
+      <small id="reviewTargetError" class="exit" role="status"></small>
+      <div id="reviewTargetResults">
+        <div class="reviewGrid">
+          <div><small>Достигали цели до выхода</small><b class="targetValue" id="reviewTargetRate"></b><small id="reviewTargetCount"></small></div>
+          <div><small>Медиана времени до первого касания</small><b class="targetValue" id="reviewTargetTime"></b><small id="reviewTargetTimeNote"></small></div>
+        </div>
+        <div class="statsNote" id="reviewTargetBasis"></div>
+      </div>
     </section>
     <details id="reviewHistory"><summary>Сравнить прошлые сделки</summary>
       <div class="statsHead">

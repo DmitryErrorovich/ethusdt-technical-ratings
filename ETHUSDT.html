@@ -68,6 +68,10 @@ html[data-cloud] .onlyLocal,html:not([data-cloud]) .onlyCloud{display:none}
 .reviewTarget h3{margin:0;font-size:13px;font-weight:650}
 .reviewTarget .reviewGrid{margin-top:6px}
 .reviewTarget .targetValue{font-size:17px;font-variant-numeric:tabular-nums}
+.targetField{display:inline-flex;align-items:center;gap:6px;color:var(--dim)}
+.targetField input{width:7.5ch;padding:4px 7px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);font:inherit}
+.targetField input:focus-visible{outline:2px solid var(--sel);outline-offset:2px}
+.targetField input[aria-invalid=true]{border-color:var(--exit)}
 #reviewPanel details{margin-top:7px}
 #reviewPanel summary{color:var(--sel)}
 #reviewPanel .currentType{background:#252c48}
@@ -197,12 +201,19 @@ details{margin-top:16px;line-height:1.65}summary{cursor:pointer;width:fit-conten
       <div><b id="reviewPeer"></b><small id="reviewTime"></small><small id="reviewSample"></small></div>
     </div>
     <section class="reviewTarget" aria-labelledby="reviewTargetTitle">
-      <div class="statsHead"><h3 id="reviewTargetTitle"></h3><small id="reviewTargetPrice"></small></div>
-      <div class="reviewGrid">
-        <div><small>Достигали цели до выхода</small><b class="targetValue" id="reviewTargetRate"></b><small id="reviewTargetCount"></small></div>
-        <div><small>Медиана времени до первого касания</small><b class="targetValue" id="reviewTargetTime"></b><small id="reviewTargetTimeNote"></small></div>
+      <div class="statsHead">
+        <h3 id="reviewTargetTitle"></h3>
+        <label class="targetField">Цель, % <input id="reviewTargetPct" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" aria-describedby="reviewTargetError"></label>
+        <small id="reviewTargetPrice"></small>
       </div>
-      <div class="statsNote" id="reviewTargetBasis"></div>
+      <small id="reviewTargetError" class="exit" role="status"></small>
+      <div id="reviewTargetResults">
+        <div class="reviewGrid">
+          <div><small>Достигали цели до выхода</small><b class="targetValue" id="reviewTargetRate"></b><small id="reviewTargetCount"></small></div>
+          <div><small>Медиана времени до первого касания</small><b class="targetValue" id="reviewTargetTime"></b><small id="reviewTargetTimeNote"></small></div>
+        </div>
+        <div class="statsNote" id="reviewTargetBasis"></div>
+      </div>
     </section>
     <details id="reviewHistory"><summary>Сравнить прошлые сделки</summary>
       <div class="statsHead">
@@ -604,14 +615,16 @@ const ReviewData=((stats)=>{
   }
 
   const targetsByMinutes={15:5,60:15,240:25};
+  const defaultTarget=barMs=>targetsByMinutes[barMs/60000];
   const targetPrice=(entry,d,pct)=>entry*(1+d*pct/100);
 
   // A candle identifies a time window for a wick. Only the open is timed exactly.
   function firstTouch(m,trade,pct,barMs){
     const {start,end,d,why}=trade;
     const level=targetPrice(trade.open,d,pct);
+    if(!Number.isFinite(level))return null;
     const epsilon=Number.EPSILON*level*8;
-    const reached=price=>d*(price-level)>=-epsilon;
+    const reached=price=>d*(price-trade.open)>0&&d*(price-level)>=-epsilon;
     for(let i=start;i<=end;i++){
       const bar=m.b[i],from=bar.t-m.b[start].t;
       if(reached(bar.o))return {from,to:from};
@@ -632,9 +645,9 @@ const ReviewData=((stats)=>{
     return null;
   }
 
-  function targetSummary(m,trades,barMs,entry,d){
-    const pct=targetsByMinutes[barMs/60000];
-    if(!pct)return null;
+  function targetSummary(m,trades,barMs,entry,d,pct=defaultTarget(barMs)){
+    const price=targetPrice(entry,d,pct);
+    if(!Number.isFinite(pct)||pct<=0||!Number.isFinite(price)||price<0)return null;
     let ambiguous=0;
     const earliest=[],latest=[];
     for(const trade of trades){
@@ -643,23 +656,30 @@ const ReviewData=((stats)=>{
       else if(touch){earliest.push(touch.from);latest.push(touch.to)}
     }
     const n=trades.length,hits=earliest.length;
-    return {pct,price:targetPrice(entry,d,pct),n,hits,ambiguous,
+    return {pct,price,n,hits,ambiguous,
       low:n?100*hits/n:null,high:n?100*(hits+ambiguous)/n:null,
       medianFrom:stats.metrics(earliest).median,medianTo:stats.metrics(latest).median};
   }
 
+  function priorTrades(m,i){
+    return m.trades.filter(tr=>tr.d===m.rows[i].entry&&tr.start>=stats.warmup&&tr.end<i);
+  }
+  function targetForEntry(m,i,barMs,pct,prior=priorTrades(m,i)){
+    const row=m.rows[i];
+    const entry=row.open??row.exits.find(tr=>tr.start===i)?.open??m.b[i].o;
+    return targetSummary(m,prior,barMs,entry,row.entry,pct);
+  }
+
   // With a context step, group ETH trades by BTC bias. Otherwise group
   // BTC trades by the existing entry types. No re-simulation or future exits.
-  function review(m,i,source,step,period,barMs){
+  function review(m,i,source,step,period,barMs,pct){
     const d=m.rows[i]?.entry;
     if(!d||!m.scores[i-1])return null;
     const type=stats.type(m.rows,i);
     const peer=step?context(source,step,m.b[i].t,d):null;
     const category=step?(peer?.category??null):type;
-    let prior=m.trades.filter(tr=>tr.d===d&&tr.start>=stats.warmup&&tr.end<i);
-    const row=m.rows[i];
-    const entry=row.open??row.exits.find(tr=>tr.start===i)?.open??m.b[i].o;
-    const target=targetSummary(m,prior,barMs,entry,d);
+    let prior=priorTrades(m,i);
+    const target=targetForEntry(m,i,barMs,pct,prior);
     const cut=Math.floor(prior.length/2);
     if(period==='early')prior=prior.slice(0,cut);
     if(period==='recent')prior=prior.slice(cut);
@@ -675,7 +695,7 @@ const ReviewData=((stats)=>{
       first:prior.length?m.b[prior[0].start].t:null,last:prior.length?m.b[prior.at(-1).start].t:null,
       groups:groups.map(stats.metrics)};
   }
-  return {context,review,targetSummary};
+  return {context,review,targetSummary,targetForEntry,defaultTarget};
 })(typeof module==='undefined'?EntryStats:require('./entry-stats.js'));
 if(typeof module!=='undefined')module.exports=ReviewData;
 
@@ -690,6 +710,20 @@ function createReview(){
   const groupName={All:'Общий рейтинг',MAs:'Средние',Oscillators:'Осцилляторы'};
   const date=t=>new Date(t).toLocaleDateString('ru-RU');
   const stamp=t=>date(t)+' '+clock(t);
+  const targetInput=$('reviewTargetPct'),targetValues={};
+  let targetFrame=null;
+  function parsePercent(raw){
+    const text=typeof raw==='string'?raw.trim():'';
+    if(!/^(?:\d+(?:[.,]\d*)?|[.,]\d+)$/.test(text))return NaN;
+    const value=Number(text.replace(',','.'));
+    return Number.isFinite(value)&&value>0?value:NaN;
+  }
+  function syncTargetInput(){
+    if(targetFrame===tf)return;
+    const saved=targetValues[tf]??read('targetPct_'+tf);
+    targetInput.value=Number.isFinite(parsePercent(saved))?saved:String(ReviewData.defaultTarget(TR.intervals[tf]));
+    targetFrame=tf;
+  }
 
   // Load just the necessary BTC interval when inspecting ETH. This cache
   // is private to the panel: it never replaces either chart's model.
@@ -734,8 +768,19 @@ function createReview(){
     return [days&&days+' д',hours&&hours+' ч',rest&&rest.toLocaleString('ru-RU')+' мин'].filter(Boolean).join(' ')||'0 мин';
   }
   function showTarget({target,d}){
+    $('reviewTargetResults').hidden=!target;
+    targetInput.setAttribute('aria-invalid',String(!target));
+    if(!target){
+      $('reviewTargetTitle').textContent='Цель до выхода';
+      $('reviewTargetPrice').textContent='';
+      const pct=parsePercent(targetInput.value);
+      $('reviewTargetError').textContent=!Number.isFinite(pct)?'Введи процент больше нуля, например 1,5.':
+        d<0&&pct>100?'Для шорта укажи снижение до 100%.':'Для расчёта укажи меньший процент.';
+      return;
+    }
+    $('reviewTargetError').textContent='';
     const {pct,price,n,hits,ambiguous,low,high,medianFrom,medianTo}=target;
-    $('reviewTargetTitle').textContent='Цель до выхода · '+(d>0?'+':'−')+pct+'%';
+    $('reviewTargetTitle').textContent='Цель до выхода · '+(d>0?'+':'−')+String(pct).replace('.',',')+'%';
     $('reviewTargetPrice').textContent='Для выбранного входа ≈ '+fmt(price)+' USDT';
     $('reviewTargetRate').textContent=n?fmt(low,1)+(ambiguous?'–'+fmt(high,1):'')+'%':'—';
     $('reviewTargetCount').textContent=n?'Подтверждено '+hits+' из '+n+
@@ -798,7 +843,8 @@ function createReview(){
     const key=tf==='4h'?'4h':'1h';
     const cache=withPeer?getSource(key,m):null;
     const period=$('reviewPeriod').value;
-    const data=ReviewData.review(m,index,cache?.data,withPeer?TR.intervals[key]:0,period,TR.intervals[tf]);
+    syncTargetInput();
+    const data=ReviewData.review(m,index,cache?.data,withPeer?TR.intervals[key]:0,period,TR.intervals[tf],parsePercent(targetInput.value));
     const {d,signal,score,type,peer,category,groups}=data;
     $('reviewTitle').textContent=(fallback?'Показан последний вход · ':'')+
       side(d)+' · '+EntryStats.names[type]+' · '+stamp(m.b[index].t)+' · '+fmt(m.b[index].o)+' USDT';
@@ -844,6 +890,16 @@ function createReview(){
     update();draw();
   };
   $('reviewPeriod').onchange=update;
+  targetInput.oninput=()=>{
+    const m=market.model[tf];
+    if(!enabled||index<0||!m)return;
+    const target=ReviewData.targetForEntry(m,index,TR.intervals[tf],parsePercent(targetInput.value));
+    showTarget({target,d:m.rows[index].entry});
+    if(target){
+      targetValues[tf]=targetInput.value.trim();
+      save('targetPct_'+tf,targetValues[tf]);
+    }
+  };
   $('reviewPrev').onclick=()=>select(indices[indices.indexOf(index)-1],true);
   $('reviewNext').onclick=()=>select(indices[indices.indexOf(index)+1],true);
   $('reviewFocus').onclick=()=>select(index,true);

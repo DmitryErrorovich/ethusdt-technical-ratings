@@ -7,7 +7,7 @@ const {intervals,analyze}=require('./core.js');
 const {compare}=require('./entry-stats.js');
 const now=1740000000000, settled=()=>new Promise(setImmediate);
 
-function viewer({trend=false,local=false,hosted=false,waitForBTC=Promise.resolve(),cache={}}={}){
+function viewer({trend=false,local=false,hosted=false,waitForBTC=Promise.resolve(),waitForHistory=Promise.resolve(),cache={}}={}){
   const nodes={},events={},requests=[];
   const element=()=>({
     clientWidth:360,clientHeight:400,style:{},setAttribute(){},setPointerCapture(){},
@@ -29,6 +29,7 @@ function viewer({trend=false,local=false,hosted=false,waitForBTC=Promise.resolve
       const reply=data=>({ok:true,json:async()=>data});
       if(endpoint==='monitor')return reply(null);
       if(endpoint==='history'){
+        await waitForHistory;
         const interval=p.get('interval'),step=intervals[interval],n=1600;
         const b=Array.from({length:n},(_,i)=>{
           const t=now-now%step-(n-1-i)*step,k=t/step;
@@ -119,6 +120,21 @@ test('hosted target review replaces the chart sample with a separate long archiv
   assert.match(nodes.reviewTargetBasis.textContent,/Расширенная история/);
   assert.ok(!nodes.reviewTargetBasis.textContent.includes('Пока показана'));
   assert.deepEqual(structuredClone(run('market.model[tf]')),original);
+});
+
+test('a long archive remains bound to its requested timeframe during fast switching',async()=>{
+  let release;
+  const {nodes,run}=viewer({trend:true,hosted:true,waitForHistory:new Promise(resolve=>{release=resolve})});
+  await settled();
+  nodes.review.onclick();
+  nodes['1h'].onclick();
+  release();
+  await settled();await settled();
+  assert.match(nodes.reviewTargetBasis.textContent,/Расширенная история/);
+  assert.ok(!nodes.reviewTargetBasis.textContent.includes('пропущены свечи'));
+  nodes['15m'].onclick();
+  assert.match(nodes.reviewTargetBasis.textContent,/Расширенная история/);
+  assert.ok(run('market.model["15m"].b.length')<=3000);
 });
 
 test('late BTC responses cannot replace the active ETH chart or inherit its rating group',async()=>{

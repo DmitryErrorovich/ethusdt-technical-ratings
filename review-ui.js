@@ -25,17 +25,17 @@ function createReview(){
   }
   function getArchive(){
     if(!hosted&&!local)return {short:true};
-    const key=market.symbol+'/'+tf,cache=archives[key]??={models:{}};
+    const interval=tf,symbol=market.symbol,key=symbol+'/'+interval,cache=archives[key]??={models:{}};
     if(cache.series&&!cache.models[market.group])
       cache.models[market.group]=TR.analyze(cache.series,market.group,market.tick);
     if(cache.series||cache.loading||Date.now()<cache.retry)return cache;
     cache.loading=true;
-    const url=(hosted?'/api/history':'/history')+'?'+new URLSearchParams({symbol:market.symbol,interval:tf});
+    const url=(hosted?'/api/history':'/history')+'?'+new URLSearchParams({symbol,interval});
     fetch(url,{cache:'default',signal:AbortSignal.timeout(65000)}).then(async response=>{
       const payload=await response.json();
       if(!response.ok)throw Error(payload.error||'Архив недоступен.');
       const b=payload.b.map(x=>({t:+x[0],o:+x[1],h:+x[2],l:+x[3],c:+x[4],v:+x[5]}));
-      const checked=TR.validate(b),step=TR.intervals[tf];
+      const checked=TR.validate(b),step=TR.intervals[interval];
       if(checked.irregular||checked.step!==step)throw Error('В архиве пропущены свечи.');
       cache.series={b:checked.b,live:!!payload.live,updated:+payload.updated};
       cache.models={};

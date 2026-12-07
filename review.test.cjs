@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {context,review}=require('./review-data.js');
+const {context,review,targetSummary}=require('./review-data.js');
 const step=3600000;
 const b=Array.from({length:220},(_,i)=>({t:i*step}));
 const btc={b,live:true,scores:b.map(({t},i)=>({t,All:i===199?.4:i===200?-.3:0}))};
@@ -24,6 +24,75 @@ test('BTC rating requires the exact UTC close, sufficient history, and a closed 
   }
   src.scores[199].t+=step;
   assert.equal(context(src,step,200*step,1),null);
+});
+
+const quarter=15*60000;
+// Mirror a long fixture around 100 to exercise the exact same path for a short.
+function targetCase(d,candles,{barMs=quarter,why='Стоп',close=98,stop=98,activation,active=false}={}){
+  const price=x=>x==null?x:100+d*(x-100);
+  const bars=candles.map(([o,h,l],i)=>({t:i*barMs,o:price(o),h:price(d>0?h:l),l:price(d>0?l:h)}));
+  const trade={start:0,end:bars.length-1,open:100,d,close:price(close),stop:price(stop),why,activation:price(activation)};
+  const model={b:bars,rows:bars.map(()=>({stop:price(stop),active}))};
+  return targetSummary(model,[trade],barMs,100,d);
+}
+test('directional targets use each timeframe and the first touch while the position is open',()=>{
+  for(const d of [1,-1]){
+    for(const [barMs,pct] of [[quarter,5],[step,15],[4*step,25]]){
+      const target=100+pct;
+      const r=targetCase(d,[[100,target,99],[100,130,97]],{barMs});
+      assert.equal(r.pct,pct);assert.ok(Math.abs(r.price-(100+d*pct))<1e-10);
+      assert.deepEqual([r.hits,r.ambiguous,r.medianFrom,r.medianTo],[1,0,0,barMs]);
+      const miss=targetCase(d,[[100,target-.01,99],[100,101,97]],{barMs});
+      assert.deepEqual([miss.low,miss.high,miss.medianFrom],[0,0,null]);
+    }
+  }
+});
+test('the exit candle distinguishes an opening fill, a provable target and an uncertain wick',()=>{
+  for(const d of [1,-1]){
+    const first=[100,102,99];
+    const summarize=(last,options)=>targetCase(d,[first,last],options);
+    const counts=r=>[r.hits,r.ambiguous,r.low,r.high];
+    assert.deepEqual(counts(summarize([101,106,97],{})),[0,1,0,100]);
+    assert.deepEqual(counts(summarize([98,110,97],{})),[0,0,0,0]); // stop at open
+    assert.deepEqual(counts(summarize([97,110,96],{why:'Трейлинг',active:true})),[0,0,0,0]);
+    assert.deepEqual(counts(summarize([101,106,97],{why:'Разворот',close:101})),[0,0,0,0]);
+    const gap=summarize([105,108,104],{why:'Разворот',close:105});
+    assert.deepEqual([gap.hits,gap.medianFrom,gap.medianTo],[1,quarter,quarter]);
+    const fill=targetCase(d,[[100,108,99]],{why:'Трейлинг',close:105,stop:105});
+    assert.deepEqual([fill.hits,fill.medianFrom,fill.medianTo],[1,0,quarter]);
+    const activation=targetCase(d,[[100,108,99]],{why:'Трейлинг',close:103,stop:103,activation:106});
+    assert.equal(activation.hits,1);
+    assert.equal(targetCase(d,[[100,108,99]],{why:'Трейлинг',close:103,stop:103,activation:104}).ambiguous,1);
+    assert.equal(targetCase(d,[[100,110,97]]).ambiguous,1); // new position and fixed stop on same bar
+  }
+});
+
+test('historical target includes all eligible completed trades before selection, even with no BTC data',()=>{
+  const bars=b.map(({t})=>({t,o:100,h:102,l:96}));
+  const rows=bars.map(()=>({entry:0,signal:.6,exits:[],stop:96}));
+  const trades=[];
+  function add(start,end,d=1){
+    const tr={start,end,d,open:100,close:d>0?96:101,stop:d>0?96:101,why:'Стоп'};
+    trades.push(tr);rows[start].entry=d;rows[end].exits.push(tr);
+  }
+  add(198,199);add(200,201);add(202,203);add(204,205);add(206,207);add(208,209,-1);add(210,211);
+  rows[212].entry=1;rows[212].open=97; // the selected position is still open
+  bars[200].h=115;                    // first candle of trade
+  bars[203]={t:203*step,o:115,h:120,l:96}; // target already reached on open
+  bars[205].h=115;                    // ambiguous on stop candle
+  bars[212].h=200;                    // unavailable at selected entry
+  const m={b:bars,rows,trades,scores:btc.scores};
+  const r=review(m,212,null,step,'all',step).target;
+  assert.deepEqual([r.n,r.hits,r.ambiguous,r.low,r.high],[5,2,1,40,60]);
+  assert.deepEqual([r.medianFrom,r.medianTo],[step/2,step]);
+  assert.ok(Math.abs(r.price-97*1.15)<1e-10);
+  for(const period of ['early','recent']){
+    assert.deepEqual(review(m,212,btc,step,period,step).target,r);
+  }
+  // The trade closing on the selected bar cannot enter its own history.
+  assert.equal(review(m,210,null,0,'all',step).target.n,4);
+  const empty=review(m,200,null,0,'all',step).target;
+  assert.deepEqual([empty.n,empty.low,empty.high,empty.medianFrom],[0,null,null,null]);
 });
 test('comparison excludes future, same-bar, early, and opposite-direction deals',()=>{
   const rows=b.map(()=>({entry:0,signal:.6,exits:[]}));

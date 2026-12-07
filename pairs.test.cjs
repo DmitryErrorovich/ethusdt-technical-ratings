@@ -153,6 +153,9 @@ test('opt-in inspector preserves every fill and stop for both markets across int
         if(original.rows.some(row=>row.entry)){
           assert.equal(nodes.reviewBody.hidden,false);
           assert.match(nodes.reviewRule.textContent,/[<>]/);
+          assert.ok(nodes.reviewTargetTitle.textContent.endsWith(({ '15m':5,'1h':15,'4h':25 })[tf]+'%'));
+          assert.ok(nodes.reviewTargetBasis.textContent.includes(symbol));
+          assert.ok(nodes.reviewTargetPrice.textContent.includes('USDT'));
           nodes.reviewPrev.onclick();
           nodes.reviewPeriod.value='recent';nodes.reviewPeriod.onchange();
           nodes.reviewFocus.onclick();
@@ -187,5 +190,6 @@ test('missing peer data cannot suppress ETH entries; closing an in-flight review
   assert.equal(nodes.error.hidden,true);
   assert.equal(run('market.model[tf]'),m);
   assert.match(nodes.reviewPeer.textContent,/нет данных/);
+  assert.ok(nodes.reviewTargetCount.textContent);
   assert.ok(nodes.reviewTitle.textContent.includes('USDT'));
 });

@@ -64,6 +64,10 @@ html[data-cloud] .onlyLocal,html:not([data-cloud]) .onlyCloud{display:none}
 #reviewPanel button:disabled{cursor:default}
 .reviewGrid{display:grid;grid-template-columns:1fr 1fr;gap:9px 18px;margin-top:9px}
 .reviewGrid small{display:block}
+.reviewTarget{margin-top:12px;padding:10px 0;border-block:1px solid var(--line)}
+.reviewTarget h3{margin:0;font-size:13px;font-weight:650}
+.reviewTarget .reviewGrid{margin-top:6px}
+.reviewTarget .targetValue{font-size:17px;font-variant-numeric:tabular-nums}
 #reviewPanel details{margin-top:7px}
 #reviewPanel summary{color:var(--sel)}
 #reviewPanel .currentType{background:#252c48}
@@ -192,6 +196,14 @@ details{margin-top:16px;line-height:1.65}summary{cursor:pointer;width:fit-conten
       <div><b id="reviewRule"></b><small id="reviewScores"></small><small id="reviewReason"></small></div>
       <div><b id="reviewPeer"></b><small id="reviewTime"></small><small id="reviewSample"></small></div>
     </div>
+    <section class="reviewTarget" aria-labelledby="reviewTargetTitle">
+      <div class="statsHead"><h3 id="reviewTargetTitle"></h3><small id="reviewTargetPrice"></small></div>
+      <div class="reviewGrid">
+        <div><small>Достигали цели до выхода</small><b class="targetValue" id="reviewTargetRate"></b><small id="reviewTargetCount"></small></div>
+        <div><small>Медиана времени до первого касания</small><b class="targetValue" id="reviewTargetTime"></b><small id="reviewTargetTimeNote"></small></div>
+      </div>
+      <div class="statsNote" id="reviewTargetBasis"></div>
+    </section>
     <details id="reviewHistory"><summary>Сравнить прошлые сделки</summary>
       <div class="statsHead">
         <b id="reviewSide"></b><small id="reviewDates"></small>

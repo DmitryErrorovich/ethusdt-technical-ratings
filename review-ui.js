@@ -47,6 +47,25 @@ function createReview(){
     return 'В плюсе '+s.wins+' из '+s.n+' · среднее '+pctText(s.mean)+
       (s.n<30?' · мало данных':'');
   }
+  function duration(ms){
+    const mins=ms/60000;
+    const days=Math.floor(mins/1440),hours=Math.floor(mins%1440/60),rest=mins%60;
+    return [days&&days+' д',hours&&hours+' ч',rest&&rest.toLocaleString('ru-RU')+' мин'].filter(Boolean).join(' ')||'0 мин';
+  }
+  function showTarget({target,d}){
+    const {pct,price,n,hits,ambiguous,low,high,medianFrom,medianTo}=target;
+    $('reviewTargetTitle').textContent='Цель до выхода · '+(d>0?'+':'−')+pct+'%';
+    $('reviewTargetPrice').textContent='Для выбранного входа ≈ '+fmt(price)+' USDT';
+    $('reviewTargetRate').textContent=n?fmt(low,1)+(ambiguous?'–'+fmt(high,1):'')+'%':'—';
+    $('reviewTargetCount').textContent=n?'Подтверждено '+hits+' из '+n+
+      (ambiguous?' · спорных '+ambiguous:'')+(n<30?' · мало данных':''):'Пока нет завершённых сделок для сравнения';
+    $('reviewTargetTime').textContent=hits?duration(medianFrom)+(medianFrom===medianTo?'':' – '+duration(medianTo)):'—';
+    $('reviewTargetTimeNote').textContent=hits?'По подтверждённым касаниям, с точностью свечи':'Нет подтверждённых касаний';
+    const sideName=d>0?'лонги':'шорты';
+    $('reviewTargetBasis').textContent=market.symbol+' · '+frames[tf]+' · '+groupName[market.group]+
+      ' · все прошлые '+sideName+', закрытые до этого входа.'+
+      (ambiguous?' Диапазон учитывает свечи, где порядок касания и выхода неизвестен.':'');
+  }
   function history(data,withPeer){
     const {groups,category,first,last,d}=data;
     const uncovered=groups[0].n-groups[4].n;
@@ -98,7 +117,7 @@ function createReview(){
     const key=tf==='4h'?'4h':'1h';
     const cache=withPeer?getSource(key,m):null;
     const period=$('reviewPeriod').value;
-    const data=ReviewData.review(m,index,cache?.data,withPeer?TR.intervals[key]:0,period);
+    const data=ReviewData.review(m,index,cache?.data,withPeer?TR.intervals[key]:0,period,TR.intervals[tf]);
     const {d,signal,score,type,peer,category,groups}=data;
     $('reviewTitle').textContent=(fallback?'Показан последний вход · ':'')+
       side(d)+' · '+EntryStats.names[type]+' · '+stamp(m.b[index].t)+' · '+fmt(m.b[index].o)+' USDT';
@@ -123,6 +142,7 @@ function createReview(){
     }
     const range=period==='recent'?'Поздняя половина · ':period==='early'?'Ранняя половина · ':'До входа · ';
     $('reviewSample').textContent=category?range+summary(groups[category]):'Без рейтинга BTC группа не определена.';
+    showTarget(data);
     history(data,withPeer);
   }
   function select(i,center){

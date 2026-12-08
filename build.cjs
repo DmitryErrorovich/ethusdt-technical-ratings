@@ -1,6 +1,6 @@
 const fs = require('node:fs');
 const read = name => fs.readFileSync(__dirname+'/'+name, 'utf8');
-const html=read('view.html').replace('/* CORE */',()=>read('core.js')).replace('/* APP */',()=>read('levels.js')+'\n'+read('links.js')+'\n'+read('entry-stats.js')+'\n'+read('review-data.js')+'\n'+read('review-ui.js')+'\n'+read('app.js'));
+const html=read('view.html').replace('/* CORE */',()=>read('core.js')).replace('/* APP */',()=>read('triangles.js')+'\n'+read('levels.js')+'\n'+read('links.js')+'\n'+read('entry-stats.js')+'\n'+read('review-data.js')+'\n'+read('review-ui.js')+'\n'+read('app.js'));
 fs.writeFileSync(__dirname+'/ETHUSDT.html',html);
 if(process.argv.includes('--web')){
   const out=__dirname+'/dist';

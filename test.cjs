@@ -1,5 +1,24 @@
 const test=require('node:test'),a=require('node:assert/strict'),T=require('./core.js');
 const bar=(o,h=o,l=o,c=o,t=0)=>({o,h,l,c,t,v:3});
+test('confirmed triangles use four alternating swings and only a later close can break them',()=>{
+  const {at}=require('./triangles.js');
+  for(const [name,high,low] of [['Восходящий',110,95],['Нисходящий',105,90],['Симметричный',107,94]]){
+    const b=Array.from({length:35},()=>bar(100,101,99));
+    b[4].h=110;b[9].l=90;b[14].h=high;b[19].l=low;
+    a.equal(at(b,21,.01),null);
+    const formed=at(b,22,.01);
+    a.equal(formed.name,name);
+    a.equal(formed.breakIndex,null);
+    b[23]=bar(100,130,80,100);
+    a.equal(at(b,23,.01).breakIndex,null);
+    for(const dir of [-1,1]){
+      b[24]=bar(100,130,80,100+dir*20);
+      const broken=at(b,28,.01);
+      a.equal(broken.breakIndex,24);a.equal(broken.direction,dir);
+      a.deepEqual(at(b,22,.01),formed);
+    }
+  }
+});
 test('levels require repeated pivots and three closed bars of confirmation',()=>{
   const zones=require('./levels.js');
   const b=Array.from({length:22},()=>bar(100,102,98));

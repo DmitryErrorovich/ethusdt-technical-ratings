@@ -178,6 +178,8 @@ test('opt-in inspector preserves every fill and stop for both markets across int
   assert.ok(!requests.some(([,symbol])=>symbol==='BTCUSDT'));
   nodes.types.onclick();
   assert.equal(nodes.levelInfo.hidden,true);
+  assert.equal(nodes.figureInfo.hidden,true);
+  nodes.figures.onclick();
   nodes.levels.onclick();
   for(const symbol of ['ETHUSDT','BTCUSDT']){
     if(symbol==='BTCUSDT'){select(symbol);await settled()}
@@ -200,6 +202,8 @@ test('opt-in inspector preserves every fill and stop for both markets across int
           nodes.reviewPeriod.value='recent';nodes.reviewPeriod.onchange();
           nodes.reviewFocus.onclick();
           assert.equal(run('levelCache.cutoff'),run('review.index-1'));
+          assert.equal(run('figureCache.cutoff'),run('review.index-1'));
+          assert.match(nodes.figureInfo.textContent,/На открытии/);
           assert.equal(run('levelCache.reference'),original.b[run('review.index')].o);
           const target=run('geom.targets.at(-1)');
           assert.ok(target);

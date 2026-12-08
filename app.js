@@ -187,6 +187,12 @@ for(const key of keys){
 }
 let typesEnabled=false, comparison=null;
 let levelsEnabled=false,levelCache=null;
+let figuresEnabled=false,figureCache=null;
+$('figures').onclick=()=>{
+  figuresEnabled=!figuresEnabled;
+  $('figures').setAttribute('aria-pressed',String(figuresEnabled));
+  draw();
+};
 $('levels').onclick=()=>{
   levelsEnabled=!levelsEnabled;
   $('levels').setAttribute('aria-pressed',String(levelsEnabled));
@@ -305,6 +311,7 @@ function draw(){
   $('hover').hidden=true;
   const focus=focusIndex(m,v);
   $('levelInfo').hidden=!levelsEnabled||!m;
+  $('figureInfo').hidden=!figuresEnabled||!m;
   if(!m||!W){geom=null;return;}
   const b=m.b,last=b.length-1,left=11,right=W-79,top=10,bottom=H-91,vb=H-32;
   const count=Math.min(v.size,b.length);
@@ -314,10 +321,21 @@ function draw(){
   const pinned=focus>=start&&focus<=end;
   $('signalBack').hidden=focus<0||pinned;
   let zones=[];
+  const selected=review.index>=0?review.index:focus;
+  const atEntry=selected>=0&&selected<=end;
+  const cutoff=atEntry?selected-1:Math.min(end,last-Number(!!m.live));
+  let triangle=null;
+  if(figuresEnabled){
+    if(figureCache?.model!==m||figureCache.cutoff!==cutoff){
+      figureCache={model:m,cutoff,triangle:Triangles.at(b,cutoff,market.tick)};
+    }
+    triangle=figureCache.triangle;
+    const asOf=atEntry?'На открытии '+when(b[selected].t):'По закрытым свечам';
+    const status=triangle?.breakIndex!=null?
+      'пробой '+(triangle.direction>0?'вверх':'вниз')+' · свеча '+when(b[triangle.breakIndex].t):'формируется';
+    $('figureInfo').textContent=asOf+' · '+(triangle?triangle.name+' треугольник · '+status:'Треугольник не обнаружен');
+  }
   if(levelsEnabled){
-    const selected=review.index>=0?review.index:focus;
-    const atEntry=selected>=0&&selected<=end;
-    const cutoff=atEntry?selected-1:Math.min(end,last-Number(!!m.live));
     const reference=atEntry?b[selected].o:b[end].c;
     if(levelCache?.model!==m||levelCache.cutoff!==cutoff||levelCache.reference!==reference){
       levelCache={model:m,cutoff,reference,zones:priceZones(b,cutoff,reference,market.tick)};
@@ -407,6 +425,20 @@ function draw(){
   function marker(coords,color){
     g.beginPath();g.moveTo(...coords[0]);for(const point of coords.slice(1))g.lineTo(...point);
     g.closePath();g.strokeStyle='#0b1019';g.lineWidth=3;g.stroke();g.fillStyle=color;g.fill();
+  }
+  if(triangle){
+    const finish=triangle.breakIndex??cutoff,color='#6fc5ff';
+    g.save();g.beginPath();g.rect(left,top,right-left,bottom-top);g.clip();
+    for(const boundary of [triangle.upper,triangle.lower]){
+      const begin=Math.max(boundary.i,start);
+      if(begin<finish)stroke(x(begin),y(Triangles.value(boundary,begin)),x(finish),
+        y(Triangles.value(boundary,finish)),color,[],1.6);
+    }
+    if(triangle.breakIndex!==null&&finish>=start){
+      const cy=y(b[finish].c);
+      g.beginPath();g.arc(x(finish),cy,5,0,2*Math.PI);g.strokeStyle=color;g.lineWidth=2;g.stroke();
+    }
+    g.restore();
   }
   const sz=Math.min(7,Math.max(4,dx));
   const targets=review.index>=0?[]:null;

@@ -163,7 +163,7 @@ details{margin-top:16px;line-height:1.65}summary{cursor:pointer;width:fit-conten
 <section class="box">
 <div class="top">
 <div class="legend"><strong id="symbol"></strong><span class="buy">▲ Лонг</span><span class="sell">▼ Шорт</span><span class="exit">◆ Выход</span><span style="color:var(--sel)">┄ Стоп</span></div>
-<div class="tools"><button id="levels" aria-pressed="false" aria-controls="chart levelInfo">Уровни</button><button id="figures" aria-pressed="false" aria-controls="chart figureInfo">Фигуры</button><button id="types" aria-controls="comparison" aria-expanded="false">Типы входов</button><button id="review" aria-controls="reviewPanel" aria-expanded="false">Разбор сигнала</button><div class="tools zoomTools"><button id="less" aria-label="Отдалить">−</button><button id="more" aria-label="Приблизить">＋</button><button id="last">К последней →</button></div></div>
+<div class="tools"><button id="levels" aria-pressed="false" aria-controls="chart levelInfo">Уровни</button><button id="figures" aria-pressed="false" aria-controls="chart figureControls figureInfo">Фигуры</button><button id="types" aria-controls="comparison" aria-expanded="false">Типы входов</button><button id="review" aria-controls="reviewPanel" aria-expanded="false">Разбор сигнала</button><div class="tools zoomTools"><button id="less" aria-label="Отдалить">−</button><button id="more" aria-label="Приблизить">＋</button><button id="last">К последней →</button></div></div>
 </div>
 <section id="comparison" aria-labelledby="statsTitle" hidden>
   <div class="statsHead">
@@ -238,6 +238,12 @@ details{margin-top:16px;line-height:1.65}summary{cursor:pointer;width:fit-conten
   <span id="signalTitle"></span>
   <button id="signalBack" hidden>К свече</button>
   <button id="signalClose" title="Убрать подсветку" aria-label="Убрать подсветку">×</button>
+</div>
+<div id="figureControls" class="statsNote" style="padding:0 19px" hidden>
+  <label>Фигура на графике <select id="figureKind" autocomplete="off">
+    <option value="auto">Авто · самая свежая</option><option value="triangle">Треугольник</option>
+    <option value="channel">Канал</option><option value="shoulders">Голова и плечи</option>
+  </select></label>
 </div>
 <div id="figureInfo" class="statsNote" style="padding:0 19px 6px" hidden></div>
 <div id="levelInfo" class="statsNote" style="padding:0 19px 6px" hidden></div>

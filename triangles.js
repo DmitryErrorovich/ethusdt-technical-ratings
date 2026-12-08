@@ -31,20 +31,66 @@ const Triangles=(()=>{
     const name=flatTop?'Восходящий':flatBottom?'Нисходящий':'Симметричный';
     return {name,upper,lower,confirmed,breakIndex:null,direction:0};
   }
-  function at(bars,cutoff,tick){
+  function channelAt(bars,points,confirmed,tick){
+    const [a,b,c,d]=points,span=d.i-a.i;
+    if(span<9||span>100)return null;
+    const highs=a.high?[a,c]:[b,d],lows=a.high?[b,d]:[a,c];
+    const highLine=line(...highs),lowLine=line(...lows);
+    const width=value(highLine,d.i)-value(lowLine,d.i);
+    if(width<4*tick||Math.abs(highLine.slope-lowLine.slope)*span>width*.30)return null;
+    const slope=(highLine.slope+lowLine.slope)/2;
+    // Bound a parallel channel by the outermost of each pair of touches.
+    const upper={...highLine,slope},lower={...lowLine,slope};
+    upper.price+=Math.max(0,highs[1].price-value(upper,highs[1].i));
+    lower.price+=Math.min(0,lows[1].price-value(lower,lows[1].i));
+    for(let i=a.i;i<=confirmed;i++){
+      if(bars[i].c>value(upper,i)+tick/2||bars[i].c<value(lower,i)-tick/2)return null;
+    }
+    const name=Math.abs(slope)*span<width*.15?'Боковой канал':slope>0?'Восходящий канал':'Нисходящий канал';
+    return {name,upper,lower,confirmed,expires:confirmed+2*span,breakIndex:null,direction:0};
+  }
+  function shouldersAt(bars,points,confirmed,tick){
+    const [left,n1,head,n2,right]=points,sign=head.high?1:-1;
+    const span=right.i-left.i,leftSpan=head.i-left.i,rightSpan=right.i-head.i;
+    if(span<12||span>120||Math.max(leftSpan,rightSpan)>3*Math.min(leftSpan,rightSpan))return null;
+    const neck=line(n1,n2),height=sign*(head.price-value(neck,head.i));
+    if(height<6*tick||Math.abs(n1.price-n2.price)>height*.45)return null;
+    for(const shoulder of [left,right]){
+      if(sign*(head.price-shoulder.price)<height*.15||
+         sign*(shoulder.price-value(neck,shoulder.i))<height*.2)return null;
+    }
+    if(Math.abs(left.price-right.price)>height*.35)return null;
+    for(let i=head.i+1;i<confirmed;i++){
+      if(sign*(bars[i].c-value(neck,i))< -tick/2)return null;
+    }
+    return {name:sign>0?'Голова и плечи':'Перевёрнутая голова и плечи',points:points.slice(),
+      neck,sign,confirmed,expires:confirmed+span,breakIndex:null,direction:0};
+  }
+  function advance(shape,bars,i,tick){
+    if(!shape)return null;
+    if(shape.breakIndex!==null)return i-shape.breakIndex<=8?shape:null;
+    if(shape.expires!=null&&i>shape.expires)return null;
+    const close=bars[i].c;
+    let direction=0;
+    if(shape.neck){
+      if(shape.sign*(close-shape.points[2].price)>tick/2)return null;
+      if(shape.sign*(close-value(shape.neck,i))< -tick/2)direction=-shape.sign;
+    }else{
+      const top=value(shape.upper,i),bottom=value(shape.lower,i);
+      if(top<=bottom)return null;
+      if(close>top+tick/2)direction=1;
+      if(close<bottom-tick/2)direction=-1;
+    }
+    if(direction){shape.breakIndex=i;shape.direction=direction}
+    return shape;
+  }
+  function detect(bars,cutoff,tick){
     const points=[];
-    let active=null;
+    let triangle=null,channel=null,shoulders=null;
     for(let i=2*radius;i<=cutoff;i++){
-      if(active){
-        const top=value(active.upper,i),bottom=value(active.lower,i);
-        if(active.breakIndex!==null){
-          if(i-active.breakIndex>8)active=null;
-        }else if(top<=bottom)active=null;
-        else if(bars[i].c>top+tick/2||bars[i].c<bottom-tick/2){
-          active.breakIndex=i;
-          active.direction=bars[i].c>top?1:-1;
-        }
-      }
+      triangle=advance(triangle,bars,i,tick);
+      channel=advance(channel,bars,i,tick);
+      shoulders=advance(shoulders,bars,i,tick);
       const p=pivot(bars,i-radius);
       if(!p)continue;
       const prev=points.at(-1);
@@ -53,11 +99,18 @@ const Triangles=(()=>{
         points.pop();
       }
       points.push(p);
-      if(points.length>4)points.shift();
-      if(!active&&points.length===4)active=fit(bars,points,i,tick);
+      if(points.length>5)points.shift();
+      if(points.length>=4){
+        const four=points.slice(-4);
+        triangle??=fit(bars,four,i,tick);
+        channel??=channelAt(bars,four,i,tick);
+      }
+      if(!shoulders&&points.length===5)
+        shoulders=advance(shouldersAt(bars,points,i,tick),bars,i,tick);
     }
-    return active;
+    return {triangle,channel,shoulders};
   }
-  return {at,value};
+  const at=(bars,cutoff,tick)=>detect(bars,cutoff,tick).triangle;
+  return {at,detect,value};
 })();
 if(typeof module!=='undefined')module.exports=Triangles;

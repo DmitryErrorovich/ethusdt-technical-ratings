@@ -204,6 +204,11 @@ test('opt-in inspector preserves every fill and stop for both markets across int
           assert.equal(run('levelCache.cutoff'),run('review.index-1'));
           assert.equal(run('figureCache.cutoff'),run('review.index-1'));
           assert.match(nodes.figureInfo.textContent,/На открытии/);
+          for(const kind of ['channel','shoulders','triangle','auto']){
+            nodes.figureKind.value=kind;nodes.figureKind.onchange();
+            assert.equal(nodes.figureControls.hidden,false);
+            assert.equal(run('figureCache.cutoff'),run('review.index-1'));
+          }
           assert.equal(run('levelCache.reference'),original.b[run('review.index')].o);
           const target=run('geom.targets.at(-1)');
           assert.ok(target);

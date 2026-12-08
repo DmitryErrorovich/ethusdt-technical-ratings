@@ -19,6 +19,44 @@ test('confirmed triangles use four alternating swings and only a later close can
     }
   }
 });
+test('flat and sloping channels require two confirmed touches per side and a closing breakout',()=>{
+  const {detect}=require('./triangles.js');
+  for(const [slope,name] of [[0,'Боковой'],[.5,'Восходящий'],[-.5,'Нисходящий']]){
+    const b=Array.from({length:36},(_,i)=>bar(100+i*slope,101+i*slope,99+i*slope));
+    for(const i of [4,14])b[i].h+=6;
+    for(const i of [9,19])b[i].l-=6;
+    a.equal(detect(b,21,.01).channel,null);
+    const shape=detect(b,22,.01).channel;
+    a.equal(shape.name,name+' канал');
+    a.equal(shape.upper.slope,shape.lower.slope);
+    b[23].h+=20;
+    a.equal(detect(b,23,.01).channel.breakIndex,null);
+    b[24].c=b[24].l-=20;
+    const broken=detect(b,25,.01).channel;
+    a.equal(broken.breakIndex,24);a.equal(broken.direction,-1);
+    a.deepEqual(detect(b,22,.01).channel,shape);
+  }
+});
+test('head and shoulders mirror exactly and require confirmation of the right shoulder and neckline break',()=>{
+  const {detect}=require('./triangles.js');
+  for(const sign of [1,-1]){
+    const b=Array.from({length:40},()=>bar(100,101,99));
+    const peaks=sign===1?'h':'l',valleys=sign===1?'l':'h';
+    for(const [i,p] of [[4,7],[14,14],[24,8]])b[i][peaks]=100+sign*p;
+    for(const i of [9,19])b[i][valleys]=100-sign*5;
+    a.equal(detect(b,26,.01).shoulders,null);
+    const formed=detect(b,27,.01).shoulders;
+    a.equal(formed.sign,sign);a.equal(formed.points.length,5);a.equal(formed.breakIndex,null);
+    b[28][valleys]=100-sign*10;
+    a.equal(detect(b,28,.01).shoulders.breakIndex,null);
+    b[29].c=b[29][valleys]=100-sign*9;
+    const confirmed=detect(b,30,.01).shoulders;
+    a.equal(confirmed.breakIndex,29);a.equal(confirmed.direction,-sign);
+    a.deepEqual(detect(b,27,.01).shoulders,formed);
+    b[24][peaks]=100+sign*16;
+    a.equal(detect(b,27,.01).shoulders,null);
+  }
+});
 test('levels require repeated pivots and three closed bars of confirmation',()=>{
   const zones=require('./levels.js');
   const b=Array.from({length:22},()=>bar(100,102,98));

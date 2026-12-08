@@ -188,6 +188,7 @@ for(const key of keys){
 let typesEnabled=false, comparison=null;
 let levelsEnabled=false,levelCache=null;
 let figuresEnabled=false,figureCache=null;
+$('figureKind').onchange=draw;
 $('figures').onclick=()=>{
   figuresEnabled=!figuresEnabled;
   $('figures').setAttribute('aria-pressed',String(figuresEnabled));
@@ -312,6 +313,7 @@ function draw(){
   const focus=focusIndex(m,v);
   $('levelInfo').hidden=!levelsEnabled||!m;
   $('figureInfo').hidden=!figuresEnabled||!m;
+  $('figureControls').hidden=!figuresEnabled||!m;
   if(!m||!W){geom=null;return;}
   const b=m.b,last=b.length-1,left=11,right=W-79,top=10,bottom=H-91,vb=H-32;
   const count=Math.min(v.size,b.length);
@@ -324,16 +326,26 @@ function draw(){
   const selected=review.index>=0?review.index:focus;
   const atEntry=selected>=0&&selected<=end;
   const cutoff=atEntry?selected-1:Math.min(end,last-Number(!!m.live));
-  let triangle=null;
+  let shape=null;
   if(figuresEnabled){
     if(figureCache?.model!==m||figureCache.cutoff!==cutoff){
-      figureCache={model:m,cutoff,triangle:Triangles.at(b,cutoff,market.tick)};
+      figureCache={model:m,cutoff,patterns:Triangles.detect(b,cutoff,market.tick)};
     }
-    triangle=figureCache.triangle;
+    const patterns=figureCache.patterns,kind=$('figureKind').value||'auto';
+    const available=Object.keys(patterns).filter(key=>patterns[key]);
+    const newest=available.sort((a,b)=>(patterns[b].breakIndex??patterns[b].confirmed)-
+      (patterns[a].breakIndex??patterns[a].confirmed))[0];
+    const shown=kind==='auto'?newest:kind;
+    shape=patterns[shown];
     const asOf=atEntry?'На открытии '+when(b[selected].t):'По закрытым свечам';
-    const status=triangle?.breakIndex!=null?
-      'пробой '+(triangle.direction>0?'вверх':'вниз')+' · свеча '+when(b[triangle.breakIndex].t):'формируется';
-    $('figureInfo').textContent=asOf+' · '+(triangle?triangle.name+' треугольник · '+status:'Треугольник не обнаружен');
+    const status=shape?.breakIndex!=null?
+      'пробой '+(shape.direction>0?'вверх':'вниз')+' · свеча '+when(b[shape.breakIndex].t):'формируется';
+    const names={triangle:'Треугольник',channel:'Канал',shoulders:'Голова и плечи'};
+    const title=shown==='triangle'&&shape?shape.name+' треугольник':shape?.name;
+    const other=available.filter(key=>key!==shown).map(key=>names[key]);
+    $('figureInfo').textContent=asOf+' · '+(shape?title+' · '+status:
+      kind==='auto'?'Фигуры не обнаружены':'Нет фигуры выбранного типа')+
+      (other.length?' · Также доступно: '+other.join(', '):'');
   }
   if(levelsEnabled){
     const reference=atEntry?b[selected].o:b[end].c;
@@ -426,15 +438,22 @@ function draw(){
     g.beginPath();g.moveTo(...coords[0]);for(const point of coords.slice(1))g.lineTo(...point);
     g.closePath();g.strokeStyle='#0b1019';g.lineWidth=3;g.stroke();g.fillStyle=color;g.fill();
   }
-  if(triangle){
-    const finish=triangle.breakIndex??cutoff,color='#6fc5ff';
+  if(shape){
+    const finish=shape.breakIndex??cutoff,color='#6fc5ff';
     g.save();g.beginPath();g.rect(left,top,right-left,bottom-top);g.clip();
-    for(const boundary of [triangle.upper,triangle.lower]){
+    if(shape.points){
+      shape.points.forEach((point,j)=>{
+        const prev=shape.points[j-1];
+        if(prev)stroke(x(prev.i),y(prev.price),x(point.i),y(point.price),color,[],1.6);
+        if(j%2===0)text(['ЛП','Г','ПП'][j/2],x(point.i),y(point.price)+(point.high?-9:9),color,10,'center',true);
+      });
+    }
+    for(const boundary of shape.neck?[shape.neck]:[shape.upper,shape.lower]){
       const begin=Math.max(boundary.i,start);
       if(begin<finish)stroke(x(begin),y(Triangles.value(boundary,begin)),x(finish),
-        y(Triangles.value(boundary,finish)),color,[],1.6);
+        y(Triangles.value(boundary,finish)),color,shape.neck?[5,3]:[],1.6);
     }
-    if(triangle.breakIndex!==null&&finish>=start){
+    if(shape.breakIndex!==null&&finish>=start){
       const cy=y(b[finish].c);
       g.beginPath();g.arc(x(finish),cy,5,0,2*Math.PI);g.strokeStyle=color;g.lineWidth=2;g.stroke();
     }

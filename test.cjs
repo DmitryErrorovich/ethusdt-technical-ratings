@@ -1,5 +1,16 @@
 const test=require('node:test'),a=require('node:assert/strict'),T=require('./core.js');
 const bar=(o,h=o,l=o,c=o,t=0)=>({o,h,l,c,t,v:3});
+test('global trend fits all closed prices and excludes the forming candle',()=>{
+  const fit=require('./trend.js');
+  for(const slope of [-2,0,3]){
+    const b=[0,1,2,3].map(i=>bar(100+i*slope));
+    a.deepEqual(fit([...b,bar(9999)],true),{count:4,slope,intercept:100});
+    a.deepEqual(fit(b,false),fit([...b,bar(1)],true));
+  }
+  // Matching endpoints, but all four prices contribute to the slope.
+  a.equal(fit([100,100,110,100].map(x=>bar(x)),false).slope,1);
+  a.equal(fit([bar(100),bar(101)],true),null);
+});
 test('confirmed triangles use four alternating swings and only a later close can break them',()=>{
   const {at}=require('./triangles.js');
   for(const [name,high,low] of [['Восходящий',110,95],['Нисходящий',105,90],['Симметричный',107,94]]){

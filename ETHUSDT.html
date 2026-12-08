@@ -57,7 +57,7 @@ html[data-cloud] .onlyLocal,html:not([data-cloud]) .onlyCloud{display:none}
 .top{padding:15px 19px 8px;gap:8px}
 .tools{gap:6px}.tools button{font-size:13px;line-height:18px;padding:5px 10px}
 .tools{flex-wrap:wrap}
-#figures[aria-pressed=true],#levels[aria-pressed=true],#types[aria-expanded=true],#review[aria-expanded=true]{background:#292e54;border-color:var(--sel)}
+#trend[aria-pressed=true],#figures[aria-pressed=true],#levels[aria-pressed=true],#types[aria-expanded=true],#review[aria-expanded=true]{background:#292e54;border-color:var(--sel)}
 #comparison,#reviewPanel{margin:4px 19px 13px;padding:13px 16px;border:1px solid var(--line);border-radius:10px;background:#101827}
 #reviewPanel{border-left:3px solid var(--sel);font-size:13px}
 #reviewPanel .tools{margin-left:auto}
@@ -66,6 +66,7 @@ html[data-cloud] .onlyLocal,html:not([data-cloud]) .onlyCloud{display:none}
 .reviewGrid small{display:block}
 .reviewTarget{margin-top:12px;padding:10px 0;border-block:1px solid var(--line)}
 .reviewTarget h3{margin:0;font-size:13px;font-weight:650}
+#trendInfo::before{content:"";display:inline-block;width:20px;height:2px;background:#f4cf67;vertical-align:middle;margin-right:6px}
 .reviewTarget .reviewGrid{margin-top:6px}
 .reviewTarget .targetValue{font-size:17px;font-variant-numeric:tabular-nums}
 .targetField{display:inline-flex;align-items:center;gap:6px;color:var(--dim)}
@@ -163,7 +164,7 @@ details{margin-top:16px;line-height:1.65}summary{cursor:pointer;width:fit-conten
 <section class="box">
 <div class="top">
 <div class="legend"><strong id="symbol"></strong><span class="buy">▲ Лонг</span><span class="sell">▼ Шорт</span><span class="exit">◆ Выход</span><span style="color:var(--sel)">┄ Стоп</span></div>
-<div class="tools"><button id="levels" aria-pressed="false" aria-controls="chart levelInfo">Уровни</button><button id="figures" aria-pressed="false" aria-controls="chart figureControls figureInfo">Фигуры</button><button id="types" aria-controls="comparison" aria-expanded="false">Типы входов</button><button id="review" aria-controls="reviewPanel" aria-expanded="false">Разбор сигнала</button><div class="tools zoomTools"><button id="less" aria-label="Отдалить">−</button><button id="more" aria-label="Приблизить">＋</button><button id="last">К последней →</button></div></div>
+<div class="tools"><button id="trend" aria-pressed="false" aria-controls="chart trendInfo">Тренд</button><button id="levels" aria-pressed="false" aria-controls="chart levelInfo">Уровни</button><button id="figures" aria-pressed="false" aria-controls="chart figureControls figureInfo">Фигуры</button><button id="types" aria-controls="comparison" aria-expanded="false">Типы входов</button><button id="review" aria-controls="reviewPanel" aria-expanded="false">Разбор сигнала</button><div class="tools zoomTools"><button id="less" aria-label="Отдалить">−</button><button id="more" aria-label="Приблизить">＋</button><button id="last">К последней →</button></div></div>
 </div>
 <section id="comparison" aria-labelledby="statsTitle" hidden>
   <div class="statsHead">
@@ -239,6 +240,7 @@ details{margin-top:16px;line-height:1.65}summary{cursor:pointer;width:fit-conten
   <button id="signalBack" hidden>К свече</button>
   <button id="signalClose" title="Убрать подсветку" aria-label="Убрать подсветку">×</button>
 </div>
+<div id="trendInfo" class="statsNote" style="padding:0 19px 6px" hidden></div>
 <div id="figureControls" class="statsNote" style="padding:0 19px" hidden>
   <label>Фигура на графике <select id="figureKind" autocomplete="off">
     <option value="auto">Авто · самая свежая</option><option value="triangle">Треугольник</option>
@@ -562,6 +564,25 @@ if(typeof module!=='undefined')module.exports=TR;
 
 </script>
 <script>
+// SPDX-License-Identifier: MPL-2.0
+'use strict';
+// Equally spaced candles. Fit close = intercept + slope * barIndex.
+function fitChartTrend(bars,live){
+  const count=bars.length-(live?1:0);
+  if(count<2)return null;
+  const middle=(count-1)/2,base=bars[0].c;
+  let sum=0,covariance=0,variance=0;
+  for(let i=0;i<count;i++){
+    const offset=i-middle,priceDelta=bars[i].c-base;
+    sum+=priceDelta;
+    covariance+=offset*priceDelta;
+    variance+=offset*offset;
+  }
+  const slope=covariance/variance,intercept=base+sum/count-slope*middle;
+  return {count,slope,intercept};
+}
+if(typeof module!=='undefined')module.exports=fitChartTrend;
+
 // SPDX-License-Identifier: MPL-2.0
 'use strict';
 const Triangles=(()=>{
@@ -1336,6 +1357,12 @@ for(const key of keys){
 }
 let typesEnabled=false, comparison=null;
 let levelsEnabled=false,levelCache=null;
+let trendEnabled=false,trendCache=null;
+$('trend').onclick=()=>{
+  trendEnabled=!trendEnabled;
+  $('trend').setAttribute('aria-pressed',String(trendEnabled));
+  draw();
+};
 let figuresEnabled=false,figureCache=null;
 $('figureKind').onchange=draw;
 $('figures').onclick=()=>{
@@ -1460,6 +1487,7 @@ function draw(){
   g.setTransform(ratio,0,0,ratio,0,0);g.clearRect(0,0,W,H);
   $('hover').hidden=true;
   const focus=focusIndex(m,v);
+  $('trendInfo').hidden=!trendEnabled||!m;
   $('levelInfo').hidden=!levelsEnabled||!m;
   $('figureInfo').hidden=!figuresEnabled||!m;
   $('figureControls').hidden=!figuresEnabled||!m;
@@ -1515,6 +1543,32 @@ function draw(){
   }
   const pad=(max-min||min*.01)*.135;
   for(const z of zones){min=Math.min(min,z.low);max=Math.max(max,z.high)}
+  let trendSegment=null;
+  if(trendEnabled){
+    if(trendCache?.bars!==b||trendCache.live!==m.live){
+      const fit=fitChartTrend(b,m.live);
+      trendCache={bars:b,live:m.live,fit};
+      if(fit){
+        const daily=fit.slope*86400000/TR.intervals[tf];
+        const direction=fit.slope===0?'Горизонтальный':fit.slope>0?'Восходящий':'Нисходящий';
+        const date=i=>new Date(b[i].t).toLocaleDateString('ru-RU');
+        trendCache.caption=direction+' тренд · наклон '+signed(daily,2)+' USDT/день · '+
+          date(0)+' – '+date(fit.count-1)+' · закрытых свечей '+fit.count;
+      }
+    }
+    const fit=trendCache.fit;
+    $('trendInfo').textContent=fit?trendCache.caption+
+      (cutoff<fit.count-1?' · обзор всей истории, включая свечи после выбранного момента':''):
+      'Для тренда нужны две закрытые свечи.';
+    if(fit){
+      const finish=Math.min(end,fit.count-1);
+      if(start<finish){
+        const from=fit.intercept+fit.slope*start,to=fit.intercept+fit.slope*finish;
+        trendSegment={from,to,finish};
+        min=Math.min(min,from,to);max=Math.max(max,from,to);
+      }
+    }
+  }
   max+=pad;min-=pad;
   const y=p=>top+(max-p)*(bottom-top)/(max-min);
   function stroke(a,b,c,d,color,dash=[],width=1){
@@ -1568,6 +1622,7 @@ function draw(){
     const height=Math.max(1,44*bar.v/vmax);
     g.fillStyle=col+'62';g.fillRect(u-body/2,vb-height,body,height);
   }
+  if(trendSegment)stroke(x(start),y(trendSegment.from),x(trendSegment.finish),y(trendSegment.to),'#f4cf67',[],2);
   // A single path preserves dashes even on small bars.
   g.beginPath();
   let connected=false;

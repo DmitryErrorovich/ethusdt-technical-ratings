@@ -187,6 +187,12 @@ for(const key of keys){
 }
 let typesEnabled=false, comparison=null;
 let levelsEnabled=false,levelCache=null;
+let trendEnabled=false,trendCache=null;
+$('trend').onclick=()=>{
+  trendEnabled=!trendEnabled;
+  $('trend').setAttribute('aria-pressed',String(trendEnabled));
+  draw();
+};
 let figuresEnabled=false,figureCache=null;
 $('figureKind').onchange=draw;
 $('figures').onclick=()=>{
@@ -311,6 +317,7 @@ function draw(){
   g.setTransform(ratio,0,0,ratio,0,0);g.clearRect(0,0,W,H);
   $('hover').hidden=true;
   const focus=focusIndex(m,v);
+  $('trendInfo').hidden=!trendEnabled||!m;
   $('levelInfo').hidden=!levelsEnabled||!m;
   $('figureInfo').hidden=!figuresEnabled||!m;
   $('figureControls').hidden=!figuresEnabled||!m;
@@ -366,6 +373,32 @@ function draw(){
   }
   const pad=(max-min||min*.01)*.135;
   for(const z of zones){min=Math.min(min,z.low);max=Math.max(max,z.high)}
+  let trendSegment=null;
+  if(trendEnabled){
+    if(trendCache?.bars!==b||trendCache.live!==m.live){
+      const fit=fitChartTrend(b,m.live);
+      trendCache={bars:b,live:m.live,fit};
+      if(fit){
+        const daily=fit.slope*86400000/TR.intervals[tf];
+        const direction=fit.slope===0?'Горизонтальный':fit.slope>0?'Восходящий':'Нисходящий';
+        const date=i=>new Date(b[i].t).toLocaleDateString('ru-RU');
+        trendCache.caption=direction+' тренд · наклон '+signed(daily,2)+' USDT/день · '+
+          date(0)+' – '+date(fit.count-1)+' · закрытых свечей '+fit.count;
+      }
+    }
+    const fit=trendCache.fit;
+    $('trendInfo').textContent=fit?trendCache.caption+
+      (cutoff<fit.count-1?' · обзор всей истории, включая свечи после выбранного момента':''):
+      'Для тренда нужны две закрытые свечи.';
+    if(fit){
+      const finish=Math.min(end,fit.count-1);
+      if(start<finish){
+        const from=fit.intercept+fit.slope*start,to=fit.intercept+fit.slope*finish;
+        trendSegment={from,to,finish};
+        min=Math.min(min,from,to);max=Math.max(max,from,to);
+      }
+    }
+  }
   max+=pad;min-=pad;
   const y=p=>top+(max-p)*(bottom-top)/(max-min);
   function stroke(a,b,c,d,color,dash=[],width=1){
@@ -419,6 +452,7 @@ function draw(){
     const height=Math.max(1,44*bar.v/vmax);
     g.fillStyle=col+'62';g.fillRect(u-body/2,vb-height,body,height);
   }
+  if(trendSegment)stroke(x(start),y(trendSegment.from),x(trendSegment.finish),y(trendSegment.to),'#f4cf67',[],2);
   // A single path preserves dashes even on small bars.
   g.beginPath();
   let connected=false;

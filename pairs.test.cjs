@@ -178,6 +178,8 @@ test('opt-in inspector preserves every fill and stop for both markets across int
   assert.ok(!requests.some(([,symbol])=>symbol==='BTCUSDT'));
   nodes.types.onclick();
   assert.equal(nodes.levelInfo.hidden,true);
+  assert.equal(nodes.trendInfo.hidden,true);
+  nodes.trend.onclick();
   assert.equal(nodes.figureInfo.hidden,true);
   nodes.figures.onclick();
   nodes.levels.onclick();
@@ -189,6 +191,9 @@ test('opt-in inspector preserves every fill and stop for both markets across int
         nodes[tf].onclick();
         const original=run('market.model[tf]');
         const snapshot=structuredClone(original);
+        const fit=run('trendCache.fit');
+        assert.equal(fit.count,original.b.length-Number(original.live));
+        assert.equal(nodes.trendInfo.hidden,false);
         const stats=nodes.statsRows.innerHTML;
         nodes.review.onclick();
         await settled();
@@ -201,6 +206,9 @@ test('opt-in inspector preserves every fill and stop for both markets across int
           nodes.reviewPrev.onclick();
           nodes.reviewPeriod.value='recent';nodes.reviewPeriod.onchange();
           nodes.reviewFocus.onclick();
+          assert.equal(run('trendCache.fit'),fit);
+          nodes.more.onclick();nodes.less.onclick();
+          assert.equal(run('trendCache.fit'),fit);
           assert.equal(run('levelCache.cutoff'),run('review.index-1'));
           assert.equal(run('figureCache.cutoff'),run('review.index-1'));
           assert.match(nodes.figureInfo.textContent,/На открытии/);

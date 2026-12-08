@@ -57,7 +57,7 @@ html[data-cloud] .onlyLocal,html:not([data-cloud]) .onlyCloud{display:none}
 .top{padding:15px 19px 8px;gap:8px}
 .tools{gap:6px}.tools button{font-size:13px;line-height:18px;padding:5px 10px}
 .tools{flex-wrap:wrap}
-#types[aria-expanded=true],#review[aria-expanded=true]{background:#292e54;border-color:var(--sel)}
+#levels[aria-pressed=true],#types[aria-expanded=true],#review[aria-expanded=true]{background:#292e54;border-color:var(--sel)}
 #comparison,#reviewPanel{margin:4px 19px 13px;padding:13px 16px;border:1px solid var(--line);border-radius:10px;background:#101827}
 #reviewPanel{border-left:3px solid var(--sel);font-size:13px}
 #reviewPanel .tools{margin-left:auto}
@@ -163,7 +163,7 @@ details{margin-top:16px;line-height:1.65}summary{cursor:pointer;width:fit-conten
 <section class="box">
 <div class="top">
 <div class="legend"><strong id="symbol"></strong><span class="buy">▲ Лонг</span><span class="sell">▼ Шорт</span><span class="exit">◆ Выход</span><span style="color:var(--sel)">┄ Стоп</span></div>
-<div class="tools"><button id="types" aria-controls="comparison" aria-expanded="false">Типы входов</button><button id="review" aria-controls="reviewPanel" aria-expanded="false">Разбор сигнала</button><div class="tools zoomTools"><button id="less" aria-label="Отдалить">−</button><button id="more" aria-label="Приблизить">＋</button><button id="last">К последней →</button></div></div>
+<div class="tools"><button id="levels" aria-pressed="false" aria-controls="chart levelInfo">Уровни</button><button id="types" aria-controls="comparison" aria-expanded="false">Типы входов</button><button id="review" aria-controls="reviewPanel" aria-expanded="false">Разбор сигнала</button><div class="tools zoomTools"><button id="less" aria-label="Отдалить">−</button><button id="more" aria-label="Приблизить">＋</button><button id="last">К последней →</button></div></div>
 </div>
 <section id="comparison" aria-labelledby="statsTitle" hidden>
   <div class="statsHead">
@@ -239,6 +239,7 @@ details{margin-top:16px;line-height:1.65}summary{cursor:pointer;width:fit-conten
   <button id="signalBack" hidden>К свече</button>
   <button id="signalClose" title="Убрать подсветку" aria-label="Убрать подсветку">×</button>
 </div>
+<div id="levelInfo" class="statsNote" style="padding:0 19px 6px" hidden></div>
 <div class="info" id="info"></div>
 <div id="stage"><canvas id="chart" aria-label="Свечи ETHUSDT, входы и выходы стратегии"></canvas><div id="cover">Загружаю свечи Binance…</div><div id="hover" hidden></div></div>
 <div class="foot"><div id="status"></div><small id="event"></small></div>
@@ -554,6 +555,45 @@ if(typeof module!=='undefined')module.exports=TR;
 
 </script>
 <script>
+// SPDX-License-Identifier: MPL-2.0
+'use strict';
+function priceZones(bars,lastClosed,reference,tick){
+  const start=Math.max(0,lastClosed-299),radius=3;
+  const zones=[];
+  for(const side of ['support','resistance']){
+    const support=side==='support',field=support?'l':'h',pivots=[];
+    for(let i=start+radius;i<=lastClosed-radius;i++){
+      const price=bars[i][field];
+      let pivot=true;
+      for(let j=i-radius;j<=i+radius;j++){
+        if(j===i)continue;
+        const other=bars[j][field];
+        if((support?other<price:other>price)||(j<i&&other===price)){pivot=false;break}
+      }
+      if(pivot)pivots.push({price,index:i});
+    }
+    pivots.sort((a,b)=>a.price-b.price);
+    const candidates=[];
+    for(let first=0;first<pivots.length;){
+      const low=pivots[first].price,tolerance=Math.max(tick,low*.003);
+      let next=first+1,latest=pivots[first].index;
+      while(next<pivots.length&&pivots[next].price-low<=tolerance){
+        latest=Math.max(latest,pivots[next].index);
+        next++;
+      }
+      const high=pivots[next-1].price;
+      if(next-first>=2&&(support?high<reference:low>reference)){
+        candidates.push({side,low,high,confirmed:latest+radius});
+      }
+      first=next;
+    }
+    const nearest=support?candidates.at(-1):candidates[0];
+    if(nearest)zones.push(nearest);
+  }
+  return zones;
+}
+if(typeof module!=='undefined')module.exports=priceZones;
+
 // SPDX-License-Identifier: MPL-2.0
 'use strict';
 // The fragment stays in the browser. It contains no recipient or bot information.
@@ -1171,6 +1211,12 @@ for(const key of keys){
   $('frames').append(button);
 }
 let typesEnabled=false, comparison=null;
+let levelsEnabled=false,levelCache=null;
+$('levels').onclick=()=>{
+  levelsEnabled=!levelsEnabled;
+  $('levels').setAttribute('aria-pressed',String(levelsEnabled));
+  draw();
+};
 const review=createReview();
 const pctText=p=>p==null?'—':signed(p,2)+'%';
 function compareEntries(){
@@ -1283,6 +1329,7 @@ function draw(){
   g.setTransform(ratio,0,0,ratio,0,0);g.clearRect(0,0,W,H);
   $('hover').hidden=true;
   const focus=focusIndex(m,v);
+  $('levelInfo').hidden=!levelsEnabled||!m;
   if(!m||!W){geom=null;return;}
   const b=m.b,last=b.length-1,left=11,right=W-79,top=10,bottom=H-91,vb=H-32;
   const count=Math.min(v.size,b.length);
@@ -1291,6 +1338,21 @@ function draw(){
   const x=i=>left+(i-start+.5)*dx;
   const pinned=focus>=start&&focus<=end;
   $('signalBack').hidden=focus<0||pinned;
+  let zones=[];
+  if(levelsEnabled){
+    const selected=review.index>=0?review.index:focus;
+    const atEntry=selected>=0&&selected<=end;
+    const cutoff=atEntry?selected-1:Math.min(end,last-Number(!!m.live));
+    const reference=atEntry?b[selected].o:b[end].c;
+    if(levelCache?.model!==m||levelCache.cutoff!==cutoff||levelCache.reference!==reference){
+      levelCache={model:m,cutoff,reference,zones:priceZones(b,cutoff,reference,market.tick)};
+    }
+    zones=levelCache.zones;
+    const anchor=atEntry?'На открытии '+when(b[selected].t):'На '+when(b[end].t);
+    const labels=zones.map(z=>(z.side==='support'?'Поддержка':'Сопротивление')+' '+
+      fmt(z.low)+(z.high>z.low?'–'+fmt(z.high):''));
+    $('levelInfo').textContent=anchor+' · '+(labels.join(' · ')||'Нет подтверждённых зон');
+  }
   let min=Infinity,max=-Infinity,vmax=1;
   for(let i=start;i<=end;i++){
     min=Math.min(min,b[i].l);max=Math.max(max,b[i].h);vmax=Math.max(vmax,b[i].v);
@@ -1298,6 +1360,7 @@ function draw(){
     if(Number.isFinite(s)){min=Math.min(min,s);max=Math.max(max,s);}
   }
   const pad=(max-min||min*.01)*.135;
+  for(const z of zones){min=Math.min(min,z.low);max=Math.max(max,z.high)}
   max+=pad;min-=pad;
   const y=p=>top+(max-p)*(bottom-top)/(max-min);
   function stroke(a,b,c,d,color,dash=[],width=1){
@@ -1324,6 +1387,13 @@ function draw(){
   }
   stroke(right,0,right,vb,line);stroke(left,vb,right,vb,line);
   text('Объём',right+8,vb-21,dim,11);
+  for(const z of zones){
+    const color=z.side==='support'?buy:sell,begin=Math.max(left,x(z.confirmed)+dx/2);
+    const center=(y(z.high)+y(z.low))/2,height=Math.max(3,y(z.low)-y(z.high));
+    g.fillStyle=color+'30';
+    g.fillRect(begin,center-height/2,right-begin,height);
+    stroke(begin,center,right,center,color+'ad',[2,3]);
+  }
   if(pinned){
     const u=x(focus),width=Math.max(8,dx);
     g.fillStyle=exitColor+'30';g.fillRect(u-width/2,top,width,vb-top);

@@ -57,7 +57,7 @@ html[data-cloud] .onlyLocal,html:not([data-cloud]) .onlyCloud{display:none}
 .top{padding:15px 19px 8px;gap:8px}
 .tools{gap:6px}.tools button{font-size:13px;line-height:18px;padding:5px 10px}
 .tools{flex-wrap:wrap}
-#types[aria-expanded=true],#review[aria-expanded=true]{background:#292e54;border-color:var(--sel)}
+#levels[aria-pressed=true],#types[aria-expanded=true],#review[aria-expanded=true]{background:#292e54;border-color:var(--sel)}
 #comparison,#reviewPanel{margin:4px 19px 13px;padding:13px 16px;border:1px solid var(--line);border-radius:10px;background:#101827}
 #reviewPanel{border-left:3px solid var(--sel);font-size:13px}
 #reviewPanel .tools{margin-left:auto}
@@ -163,7 +163,7 @@ details{margin-top:16px;line-height:1.65}summary{cursor:pointer;width:fit-conten
 <section class="box">
 <div class="top">
 <div class="legend"><strong id="symbol"></strong><span class="buy">▲ Лонг</span><span class="sell">▼ Шорт</span><span class="exit">◆ Выход</span><span style="color:var(--sel)">┄ Стоп</span></div>
-<div class="tools"><button id="types" aria-controls="comparison" aria-expanded="false">Типы входов</button><button id="review" aria-controls="reviewPanel" aria-expanded="false">Разбор сигнала</button><div class="tools zoomTools"><button id="less" aria-label="Отдалить">−</button><button id="more" aria-label="Приблизить">＋</button><button id="last">К последней →</button></div></div>
+<div class="tools"><button id="levels" aria-pressed="false" aria-controls="chart levelInfo">Уровни</button><button id="types" aria-controls="comparison" aria-expanded="false">Типы входов</button><button id="review" aria-controls="reviewPanel" aria-expanded="false">Разбор сигнала</button><div class="tools zoomTools"><button id="less" aria-label="Отдалить">−</button><button id="more" aria-label="Приблизить">＋</button><button id="last">К последней →</button></div></div>
 </div>
 <section id="comparison" aria-labelledby="statsTitle" hidden>
   <div class="statsHead">
@@ -239,6 +239,7 @@ details{margin-top:16px;line-height:1.65}summary{cursor:pointer;width:fit-conten
   <button id="signalBack" hidden>К свече</button>
   <button id="signalClose" title="Убрать подсветку" aria-label="Убрать подсветку">×</button>
 </div>
+<div id="levelInfo" class="statsNote" style="padding:0 19px 6px" hidden></div>
 <div class="info" id="info"></div>
 <div id="stage"><canvas id="chart" aria-label="Свечи ETHUSDT, входы и выходы стратегии"></canvas><div id="cover">Загружаю свечи Binance…</div><div id="hover" hidden></div></div>
 <div class="foot"><div id="status"></div><small id="event"></small></div>

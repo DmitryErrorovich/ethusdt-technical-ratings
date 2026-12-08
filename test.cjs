@@ -1,5 +1,16 @@
 const test=require('node:test'),a=require('node:assert/strict'),T=require('./core.js');
 const bar=(o,h=o,l=o,c=o,t=0)=>({o,h,l,c,t,v:3});
+test('levels require repeated pivots and three closed bars of confirmation',()=>{
+  const zones=require('./levels.js');
+  const b=Array.from({length:22},()=>bar(100,102,98));
+  for(const i of [4,12])b[i]=bar(100,105,95);
+  a.deepEqual(zones(b,14,100,.01),[]);
+  const expected=[{side:'support',low:95,high:95,confirmed:15},
+    {side:'resistance',low:105,high:105,confirmed:15}];
+  a.deepEqual(zones(b,15,100,.01),expected);
+  b[16]=bar(100,150,50);
+  a.deepEqual(zones(b,15,100,.01),expected);
+});
 function sim(b,d,vol=b.map(()=>1)){
   return T.simulate(b,d.map((All,i)=>({All,n:i+1})),vol);
 }

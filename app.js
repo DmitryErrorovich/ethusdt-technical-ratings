@@ -186,6 +186,12 @@ for(const key of keys){
   $('frames').append(button);
 }
 let typesEnabled=false, comparison=null;
+let levelsEnabled=false,levelCache=null;
+$('levels').onclick=()=>{
+  levelsEnabled=!levelsEnabled;
+  $('levels').setAttribute('aria-pressed',String(levelsEnabled));
+  draw();
+};
 const review=createReview();
 const pctText=p=>p==null?'—':signed(p,2)+'%';
 function compareEntries(){
@@ -298,6 +304,7 @@ function draw(){
   g.setTransform(ratio,0,0,ratio,0,0);g.clearRect(0,0,W,H);
   $('hover').hidden=true;
   const focus=focusIndex(m,v);
+  $('levelInfo').hidden=!levelsEnabled||!m;
   if(!m||!W){geom=null;return;}
   const b=m.b,last=b.length-1,left=11,right=W-79,top=10,bottom=H-91,vb=H-32;
   const count=Math.min(v.size,b.length);
@@ -306,6 +313,21 @@ function draw(){
   const x=i=>left+(i-start+.5)*dx;
   const pinned=focus>=start&&focus<=end;
   $('signalBack').hidden=focus<0||pinned;
+  let zones=[];
+  if(levelsEnabled){
+    const selected=review.index>=0?review.index:focus;
+    const atEntry=selected>=0&&selected<=end;
+    const cutoff=atEntry?selected-1:Math.min(end,last-Number(!!m.live));
+    const reference=atEntry?b[selected].o:b[end].c;
+    if(levelCache?.model!==m||levelCache.cutoff!==cutoff||levelCache.reference!==reference){
+      levelCache={model:m,cutoff,reference,zones:priceZones(b,cutoff,reference,market.tick)};
+    }
+    zones=levelCache.zones;
+    const anchor=atEntry?'На открытии '+when(b[selected].t):'На '+when(b[end].t);
+    const labels=zones.map(z=>(z.side==='support'?'Поддержка':'Сопротивление')+' '+
+      fmt(z.low)+(z.high>z.low?'–'+fmt(z.high):''));
+    $('levelInfo').textContent=anchor+' · '+(labels.join(' · ')||'Нет подтверждённых зон');
+  }
   let min=Infinity,max=-Infinity,vmax=1;
   for(let i=start;i<=end;i++){
     min=Math.min(min,b[i].l);max=Math.max(max,b[i].h);vmax=Math.max(vmax,b[i].v);
@@ -313,6 +335,7 @@ function draw(){
     if(Number.isFinite(s)){min=Math.min(min,s);max=Math.max(max,s);}
   }
   const pad=(max-min||min*.01)*.135;
+  for(const z of zones){min=Math.min(min,z.low);max=Math.max(max,z.high)}
   max+=pad;min-=pad;
   const y=p=>top+(max-p)*(bottom-top)/(max-min);
   function stroke(a,b,c,d,color,dash=[],width=1){
@@ -339,6 +362,13 @@ function draw(){
   }
   stroke(right,0,right,vb,line);stroke(left,vb,right,vb,line);
   text('Объём',right+8,vb-21,dim,11);
+  for(const z of zones){
+    const color=z.side==='support'?buy:sell,begin=Math.max(left,x(z.confirmed)+dx/2);
+    const center=(y(z.high)+y(z.low))/2,height=Math.max(3,y(z.low)-y(z.high));
+    g.fillStyle=color+'30';
+    g.fillRect(begin,center-height/2,right-begin,height);
+    stroke(begin,center,right,center,color+'ad',[2,3]);
+  }
   if(pinned){
     const u=x(focus),width=Math.max(8,dx);
     g.fillStyle=exitColor+'30';g.fillRect(u-width/2,top,width,vb-top);

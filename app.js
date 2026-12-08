@@ -188,6 +188,14 @@ for(const key of keys){
 let typesEnabled=false, comparison=null;
 let levelsEnabled=false,levelCache=null;
 let trendEnabled=false,trendCache=null;
+function describeChannel(reading){
+  if(reading.breakout)return reading.side>0?'Пробой вверх':'Пробой вниз';
+  if(reading.side)return reading.side>0?'Цена выше канала':'Цена ниже канала';
+  if(reading.returned)return 'Возврат в канал';
+  if(reading.wickUp&&reading.wickDown)return 'Прокол обеих границ тенями · закрытие внутри';
+  if(reading.wickUp||reading.wickDown)return (reading.wickUp?'Прокол верхней границы':'Прокол нижней границы')+' тенью · закрытие внутри';
+  return 'Закрытие внутри канала';
+}
 $('trend').onclick=()=>{
   trendEnabled=!trendEnabled;
   $('trend').setAttribute('aria-pressed',String(trendEnabled));
@@ -382,21 +390,20 @@ function draw(){
         const daily=fit.slope*86400000/TR.intervals[tf];
         const direction=fit.slope===0?'Горизонтальный':fit.slope>0?'Восходящий':'Нисходящий';
         const date=i=>new Date(b[i].t).toLocaleDateString('ru-RU');
-        trendCache.caption=direction+' тренд · наклон '+signed(daily,2)+' USDT/день · '+
-          date(0)+' – '+date(fit.count-1)+' · закрытых свечей '+fit.count;
+        trendCache.caption=direction+' канал · '+signed(daily,2)+' USDT/день · '+
+          date(0)+' – '+date(fit.count-1)+' · закрытых свечей '+fit.count+
+          ' · Границы ±2σ · □ первое закрытие за границей. Исторические отметки пересчитываются по всему периоду.';
       }
     }
     const fit=trendCache.fit;
-    $('trendInfo').textContent=fit?trendCache.caption+
-      (cutoff<fit.count-1?' · обзор всей истории, включая свечи после выбранного момента':''):
+    $('trendCaption').textContent=fit?trendCache.caption:
       'Для тренда нужны две закрытые свечи.';
+    $('trendReading').textContent='';
     if(fit){
-      const finish=Math.min(end,fit.count-1);
-      if(start<finish){
-        const from=fit.intercept+fit.slope*start,to=fit.intercept+fit.slope*finish;
-        trendSegment={from,to,finish};
-        min=Math.min(min,from,to);max=Math.max(max,from,to);
-      }
+      const from=fit.intercept+fit.slope*start,to=fit.intercept+fit.slope*end;
+      trendSegment={from,to,fit};
+      min=Math.min(min,from-fit.halfWidth,to-fit.halfWidth);
+      max=Math.max(max,from+fit.halfWidth,to+fit.halfWidth);
     }
   }
   max+=pad;min-=pad;
@@ -425,6 +432,17 @@ function draw(){
   }
   stroke(right,0,right,vb,line);stroke(left,vb,right,vb,line);
   text('Объём',right+8,vb-21,dim,11);
+  if(trendSegment){
+    const {from,to,fit:{halfWidth}}=trendSegment;
+    const x0=x(start),x1=x(end);
+    g.beginPath();g.moveTo(x0,y(from+halfWidth));g.lineTo(x1,y(to+halfWidth));
+    g.lineTo(x1,y(to-halfWidth));g.lineTo(x0,y(from-halfWidth));g.closePath();
+    g.fillStyle='#f4cf670e';g.fill();
+    for(const delta of [-halfWidth,halfWidth]){
+      stroke(x0,y(from+delta),x1,y(to+delta),'#e3bf65',[],1.5);
+    }
+    stroke(x0,y(from),x1,y(to),'#f4cf67',[6,4]);
+  }
   for(const z of zones){
     const color=z.side==='support'?buy:sell,begin=Math.max(left,x(z.confirmed)+dx/2);
     const center=(y(z.high)+y(z.low))/2,height=Math.max(3,y(z.low)-y(z.high));
@@ -452,7 +470,15 @@ function draw(){
     const height=Math.max(1,44*bar.v/vmax);
     g.fillStyle=col+'62';g.fillRect(u-body/2,vb-height,body,height);
   }
-  if(trendSegment)stroke(x(start),y(trendSegment.from),x(trendSegment.finish),y(trendSegment.to),'#f4cf67',[],2);
+  if(trendSegment){
+    const fit=trendSegment.fit;
+    for(let i=start;i<=end&&i<fit.count;i++){
+      if(trendChannelAt(fit,b,i).breakout){
+        const u=x(i),cy=y(b[i].c);
+        g.strokeStyle='#f4cf67';g.lineWidth=2;g.strokeRect(u-3.5,cy-3.5,7,7);
+      }
+    }
+  }
   // A single path preserves dashes even on small bars.
   g.beginPath();
   let connected=false;
@@ -527,6 +553,13 @@ function draw(){
   const i=hit?Math.min(end,start+Math.floor((hover.x-left)/dx)):pinned?focus:end;
   const bar=b[i],row=m.rows[i],score=m.scores[i];
   const live=i===last&&m.live;
+  if(trendSegment){
+    const fit=trendSegment.fit,j=Math.min(i,fit.count-1),reading=trendChannelAt(fit,b,j);
+    // Chart timestamps label candle opens. Show the instant the close was known.
+    const closedAt=when(b[j].t+TR.intervals[tf]);
+    $('trendReading').textContent=describeChannel(reading)+' · закрытие '+closedAt+' · границы '+
+      fmt(reading.lower)+' – '+fmt(reading.upper)+' USDT'+(live?' · текущая свеча ещё открыта':'');
+  }
   const tag=live?(m.cached||market.errors[tf]?'Не закрыта на момент снимка':'Текущая свеча'):'Рейтинг '+signed(row.signal);
   $('info').innerHTML='<span>'+when(bar.t)+'</span>'+
     ['Откр.','Макс.','Мин.','Закр.'].map((s,j)=>'<span>'+((live&&j===3)?'Цена':s)+' '+fmt(bar['ohlc'[j]])+'</span>').join('')+

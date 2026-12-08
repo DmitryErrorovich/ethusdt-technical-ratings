@@ -180,6 +180,7 @@ test('opt-in inspector preserves every fill and stop for both markets across int
   assert.equal(nodes.levelInfo.hidden,true);
   assert.equal(nodes.trendInfo.hidden,true);
   nodes.trend.onclick();
+  assert.match(nodes.trendReading.textContent,/текущая свеча ещё открыта/);
   assert.equal(nodes.figureInfo.hidden,true);
   nodes.figures.onclick();
   nodes.levels.onclick();
@@ -194,6 +195,8 @@ test('opt-in inspector preserves every fill and stop for both markets across int
         const fit=run('trendCache.fit');
         assert.equal(fit.count,original.b.length-Number(original.live));
         assert.equal(nodes.trendInfo.hidden,false);
+        assert.match(nodes.trendCaption.textContent,/Границы ±2σ/);
+        assert.match(nodes.trendReading.textContent,/границы .* USDT/);
         const stats=nodes.statsRows.innerHTML;
         nodes.review.onclick();
         await settled();

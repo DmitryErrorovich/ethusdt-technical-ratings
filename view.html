@@ -66,7 +66,7 @@ html[data-cloud] .onlyLocal,html:not([data-cloud]) .onlyCloud{display:none}
 .reviewGrid small{display:block}
 .reviewTarget{margin-top:12px;padding:10px 0;border-block:1px solid var(--line)}
 .reviewTarget h3{margin:0;font-size:13px;font-weight:650}
-#trendInfo::before{content:"";display:inline-block;width:20px;height:2px;background:#f4cf67;vertical-align:middle;margin-right:6px}
+#trendReading{display:block;color:#f4cf67;font-weight:600}
 .reviewTarget .reviewGrid{margin-top:6px}
 .reviewTarget .targetValue{font-size:17px;font-variant-numeric:tabular-nums}
 .targetField{display:inline-flex;align-items:center;gap:6px;color:var(--dim)}
@@ -240,7 +240,9 @@ details{margin-top:16px;line-height:1.65}summary{cursor:pointer;width:fit-conten
   <button id="signalBack" hidden>К свече</button>
   <button id="signalClose" title="Убрать подсветку" aria-label="Убрать подсветку">×</button>
 </div>
-<div id="trendInfo" class="statsNote" style="padding:0 19px 6px" hidden></div>
+<div id="trendInfo" class="statsNote" style="padding:0 19px 6px" hidden>
+  <span id="trendReading"></span><span id="trendCaption"></span>
+</div>
 <div id="figureControls" class="statsNote" style="padding:0 19px" hidden>
   <label>Фигура на графике <select id="figureKind" autocomplete="off">
     <option value="auto">Авто · самая свежая</option><option value="triangle">Треугольник</option>

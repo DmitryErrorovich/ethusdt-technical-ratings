@@ -4,12 +4,35 @@ test('global trend fits all closed prices and excludes the forming candle',()=>{
   const fit=require('./trend.js');
   for(const slope of [-2,0,3]){
     const b=[0,1,2,3].map(i=>bar(100+i*slope));
-    a.deepEqual(fit([...b,bar(9999)],true),{count:4,slope,intercept:100});
+    a.deepEqual(fit([...b,bar(9999)],true),{count:4,slope,intercept:100,halfWidth:0});
     a.deepEqual(fit(b,false),fit([...b,bar(1)],true));
   }
   // Matching endpoints, but all four prices contribute to the slope.
   a.equal(fit([100,100,110,100].map(x=>bar(x)),false).slope,1);
   a.equal(fit([bar(100),bar(101)],true),null);
+});
+test('parallel global channel uses two RMS deviations of closes about the fitted line',()=>{
+  const fit=require('./trend.js');
+  // Symmetric residuals are orthogonal to the line 100 + 3*i.
+  const bars=[1,-1,-1,1].map((r,i)=>bar(100+3*i+r,200,1));
+  const model=fit([...bars,bar(1000)],true);
+  a.deepEqual(model,{count:4,slope:3,intercept:100,halfWidth:2});
+  for(let i=0;i<bars.length;i++){
+    const reading=fit.trendChannelAt(model,bars,i);
+    a.equal(reading.upper,102+3*i);a.equal(reading.lower,98+3*i);
+  }
+});
+test('global channel distinguishes wicks, boundary touches, first breaks and re-entry on closed bars',()=>{
+  const {trendChannelAt}=require('./trend.js');
+  const fit={slope:1,intercept:100,halfWidth:2,count:9};
+  const closeOffsets=[3,0,2,3,4,-3,-4,-2,0,8];
+  const bars=closeOffsets.map((offset,i)=>bar(100+i,100+i+5,100+i-5,100+i+offset));
+  const states=bars.map((_,i)=>trendChannelAt(fit,bars,i));
+  a.deepEqual(states.slice(0,9).map(r=>r.side),[1,0,0,1,1,-1,-1,0,0]);
+  a.deepEqual(states.flatMap((r,i)=>r?.breakout?[i]:[]),[3,5]);
+  a.deepEqual(states.flatMap((r,i)=>r?.returned?[i]:[]),[1,7]);
+  a.ok(states[2].wickUp&&states[2].wickDown);
+  a.equal(states[9],null);
 });
 test('confirmed triangles use four alternating swings and only a later close can break them',()=>{
   const {at}=require('./triangles.js');

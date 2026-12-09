@@ -3,6 +3,7 @@
 const $=id=>document.getElementById(id), canvas=$('chart'),ctx=canvas.getContext('2d');
 const frames={'15m':'15 мин','1h':'1 час','4h':'4 часа'},keys=Object.keys(frames);
 const buy='#54dfb6',sell='#ff8694',exitColor='#fdcc77',line='#26344a',dim='#a0b0c8',accent='#aaa3ff';
+const entryColor='#83b9ff';
 const fmt=(x,n=2)=>Number.isFinite(x)?x.toLocaleString('ru-RU',{maximumFractionDigits:n,minimumFractionDigits:n}):'—';
 const signed=(x,n=3)=>(x>0?'+':'')+fmt(x,n);
 const clock=(t,sec=false)=>new Date(t).toLocaleTimeString('ru-RU',sec?{}:{hour:'2-digit',minute:'2-digit'});
@@ -307,7 +308,7 @@ function focusIndex(m,v){
   }
   const row=m.rows[i],why={stop:'Стоп',trail:'Трейлинг'}[kind];
   const price=why?row.exits.find(ex=>ex.why===why)?.close:
-    row.entry===(kind==='long'?1:-1)?m.b[i].o:null;
+    row.entry===(kind==='long'?1:-1)?ReviewData.entryPrice(m,i):null;
   const detail=kind==='bar'?'':price!=null?' · '+fmt(price)+' USDT':' · отметки нет в текущем расчёте';
   $('signalTitle').textContent=prefix+detail;
   if(recenter){
@@ -415,9 +416,9 @@ function draw(){
     g.font=(bold?'bold ':'')+size+'px -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif';
     g.textAlign=align;g.textBaseline='middle';g.fillStyle=color;g.fillText(s,x,y);
   }
-  function priceTag(p,yp,color){
-    g.fillStyle=color;g.fillRect(right+2,yp-10,W-right-3,20);
-    text(fmt(p),right+39,yp,'#101827',12,'center',true);
+  function priceTag(p,yp,color,at=right+2){
+    g.fillStyle=color;g.fillRect(at,yp-10,W-right-3,20);
+    text(fmt(p),at+37,yp,'#101827',12,'center',true);
   }
   const aim=(max-min)/Math.max(4,Math.floor((bottom-top)/51)),mag=10**Math.floor(Math.log10(aim));
   const step=Math.max(.01,[1,2,2.5,5,10].find(n=>n*mag>=aim)*mag);
@@ -520,24 +521,47 @@ function draw(){
     g.restore();
   }
   const sz=Math.min(7,Math.max(4,dx));
+  const hit=hover&&!drag&&hover.x>=0&&hover.x<=right&&hover.y<vb;
+  const entries=[];
+  for(let k=start;k<=end;k++){
+    if(!m.rows[k].entry)continue;
+    const price=ReviewData.entryPrice(m,k);
+    // Keep the side pointer clear of a reversal diamond at the same price.
+    const inset=m.rows[k].exits.some(ex=>ex.why==='Разворот')?Math.max(sz+2,body/2):body/2;
+    entries.push({i:k,price,x:Math.max(sz+2,x(k)-inset),y:y(price)});
+  }
+  const pointed=hit&&entries.find(p=>hover.x>=p.x-sz-2&&hover.x<=p.x+1&&Math.abs(hover.y-p.y)<=sz);
+  const i=pointed?pointed.i:hit?Math.min(end,start+Math.max(0,Math.floor((hover.x-left)/dx))):pinned?focus:end;
+  const active=hit&&m.rows[i].entry?i:selected;
+  const guide=active>=0?entries.find(p=>p.i===active):entries.at(-1);
+  if(guide){
+    // Keep the exact price level even when the last-price or cursor tag occupies the axis.
+    const crowded=(end===last&&Math.abs(y(b[last].c)-guide.y)<21)||
+      (hit&&Math.abs(hover.y-guide.y)<21);
+    const at=crowded?(guide.x>(left+right)/2?left:right-78):right+2;
+    stroke(x(guide.i),guide.y,at<guide.x?at+76:at,guide.y,entryColor,[4,3],1.4);
+    priceTag(guide.price,guide.y,entryColor,at);
+  }
   const targets=review.index>=0?[]:null;
   let lastTypeX=-Infinity;
   for(let i=start;i<=end;i++){
     const e=m.rows[i].entry, u=x(i);
     if(e){
       const tip=e===1?y(b[i].l)+5:y(b[i].h)-5;
+      const head=tip+sz*1.25*e,tail=tip+sz*2.7*e,shaft=sz*.4;
       if(targets){
-        const cy=tip+sz*e;
+        const cy=(tip+tail)/2;
         targets.push({i,x:u,y:cy});
         if(i===review.index){
           g.beginPath();g.arc(u,cy,sz+5,0,2*Math.PI);
           g.strokeStyle=accent;g.lineWidth=2;g.stroke();
         }
       }
-      marker([[u,tip],[u+sz,tip+sz*1.8*e],[u-sz,tip+sz*1.8*e]],e===1?buy:sell);
+      marker([[u,tip],[u+sz,head],[u+shaft,head],[u+shaft,tail],
+        [u-shaft,tail],[u-shaft,head],[u-sz,head]],e===1?buy:sell);
       const item=comparison?.entries.get(i);
       if(item&&u-lastTypeX>=18){
-        const cy=Math.max(9,tip+e*(sz*1.8+10));
+        const cy=Math.max(9,tail+e*10);
         g.beginPath();g.arc(u,cy,8,0,2*Math.PI);g.fillStyle='#32385b';g.fill();
         text(String(item.type),u,cy,'#e2deff',11,'center',true);
         lastTypeX=u;
@@ -548,9 +572,11 @@ function draw(){
       marker([[u,y0-sz],[u+sz,y0],[u,y0+sz],[u-sz,y0]],exitColor);
     }
   }
+  for(const p of entries){
+    marker([[p.x,p.y],[p.x-sz-1,p.y-sz*.85],[p.x-sz-1,p.y+sz*.85]],entryColor);
+    if(targets)targets.push({i:p.i,x:p.x-sz/2,y:p.y});
+  }
   geom={left,dx,start,end,count,right,targets};
-  const hit=hover&&!drag&&hover.x>=left&&hover.x<=right&&hover.y<vb;
-  const i=hit?Math.min(end,start+Math.floor((hover.x-left)/dx)):pinned?focus:end;
   const bar=b[i],row=m.rows[i],score=m.scores[i];
   const live=i===last&&m.live;
   if(trendSegment){
@@ -573,7 +599,7 @@ function draw(){
     const lines=[];
     if(market===btc)lines.push('Объём '+fmt(bar.v,3)+' BTC');
     if(score)lines.push('Средние '+signed(score.MAs)+' · Осц. '+signed(score.Oscillators));
-    if(row.entry)lines.push('Вход · '+side(row.entry)+' · '+fmt(bar.o));
+    if(row.entry)lines.push('Вход · '+side(row.entry)+' · '+fmt(ReviewData.entryPrice(m,i)));
     const item=comparison?.entries.get(i);
     if(item){
       lines.push(item.type+' · '+EntryStats.names[item.type]);

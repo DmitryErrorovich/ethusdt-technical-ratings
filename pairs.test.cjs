@@ -12,7 +12,7 @@ function viewer({trend=false,local=false,hosted=false,waitForBTC=Promise.resolve
   const element=()=>({
     clientWidth:360,clientHeight:400,style:{},setAttribute(){},setPointerCapture(){},
     addEventListener(k,f){events[k]=f},append(x){nodes[x.id]=x},
-    getContext:()=>new Proxy({}, {get:()=>()=>{}})
+    getContext:()=>new Proxy({}, {get:(target,key)=>target[key]??(()=>{})})
   });
   const html=fs.readFileSync(__dirname+'/ETHUSDT.html','utf8');
   for(const [,id] of html.matchAll(/ id="([^"]+)"/g))nodes[id]=element();
@@ -170,6 +170,38 @@ test('restoring form fields without change events cannot mislabel chart signals'
   run('render()');
   assert.equal(nodes.pair.value,'BTCUSDT');
   assert.match(nodes.symbol.textContent,/BTCUSDT/);
+});
+
+test('entry arrows and price pointers select the same fill on either side of the candle',async()=>{
+  const {nodes,run}=viewer({trend:true});
+  await settled();
+  nodes.review.onclick();
+  await settled();
+  run(`
+    const tags=[];
+    ctx.fillText=function(text,x,y){
+      if(this.fillStyle==='#101827')tags.push({text,y});
+    };
+  `);
+  const model=run('market.model[tf]');
+  for(const direction of [1,-1]){
+    const index=model.rows.findLastIndex(row=>row.entry===direction);
+    assert.ok(index>0);
+    run(`review.select(${index},true)`);
+    const [arrow,pointer]=run('geom.targets').filter(t=>t.i===index);
+    assert.ok(pointer.x<arrow.x);
+    assert.ok((arrow.y-pointer.y)*direction>0);
+    const price=run(`fmt(ReviewData.entryPrice(market.model[tf],${index}))`);
+    assert.ok(run('tags').some(tag=>tag.text===price&&tag.y===pointer.y));
+    run(`hover={x:${pointer.x},y:${pointer.y}};draw()`);
+    assert.ok(nodes.hover.innerHTML.includes('Вход · '+(direction===1?'Лонг':'Шорт')+' · '+price));
+    for(const t of [arrow,pointer]){
+      run('review.select(geom.targets.find(t=>t.i!==review.index)?.i,false)');
+      const event={clientX:t.x,clientY:t.y,offsetX:t.x,offsetY:t.y,pointerId:1};
+      nodes.chart.onpointerdown(event);nodes.chart.onpointerup(event);
+      assert.equal(run('review.index'),index);
+    }
+  }
 });
 
 test('opt-in inspector preserves every fill and stop for both markets across intervals and groups',async()=>{

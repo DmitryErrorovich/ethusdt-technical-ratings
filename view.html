@@ -57,7 +57,7 @@ html[data-cloud] .onlyLocal,html:not([data-cloud]) .onlyCloud{display:none}
 .top{padding:15px 19px 8px;gap:8px}
 .tools{gap:6px}.tools button{font-size:13px;line-height:18px;padding:5px 10px}
 .tools{flex-wrap:wrap}
-#trend[aria-pressed=true],#figures[aria-pressed=true],#levels[aria-pressed=true],#types[aria-expanded=true],#review[aria-expanded=true]{background:#292e54;border-color:var(--sel)}
+#trend[aria-pressed=true],#figures[aria-pressed=true],#levels[aria-pressed=true],#types[aria-expanded=true],#review[aria-expanded=true],#reviewPanel button[aria-pressed=true]{background:#292e54;border-color:var(--sel)}
 #comparison,#reviewPanel{margin:4px 19px 13px;padding:13px 16px;border:1px solid var(--line);border-radius:10px;background:#101827}
 #reviewPanel{border-left:3px solid var(--sel);font-size:13px}
 #reviewPanel .tools{margin-left:auto}
@@ -69,6 +69,13 @@ html[data-cloud] .onlyLocal,html:not([data-cloud]) .onlyCloud{display:none}
 #trendReading{display:block;color:#f4cf67;font-weight:600}
 .reviewTarget .reviewGrid{margin-top:6px}
 .reviewTarget .targetValue{font-size:17px;font-variant-numeric:tabular-nums}
+#tradeLevels,#afterPanel{margin-top:10px;padding:10px 12px;background:var(--card);border-radius:8px}
+#tradeLevels{gap:4px 18px}
+#tradeLevels span{white-space:nowrap}
+#zoneEntry{color:#83b9ff}
+#afterSlider{flex:1;min-width:80px;max-width:320px;accent-color:var(--sel);cursor:pointer;margin:0}
+#afterReset{padding:3px 8px;font-size:12px}
+#afterPanel .statsNote{margin-top:4px}
 .targetField{display:inline-flex;align-items:center;gap:6px;color:var(--dim)}
 .targetField input{width:7.5ch;padding:4px 7px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);font:inherit}
 .targetField input:focus-visible{outline:2px solid var(--sel);outline-offset:2px}
@@ -206,6 +213,10 @@ details{margin-top:16px;line-height:1.65}summary{cursor:pointer;width:fit-conten
         <h3 id="reviewTargetTitle"></h3>
         <label class="targetField">Цель, % <input id="reviewTargetPct" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" aria-describedby="reviewTargetError"></label>
         <small id="reviewTargetPrice"></small>
+        <div class="tools">
+          <button id="reviewZones" aria-pressed="false" aria-controls="tradeLevels chart">Зоны сделки</button>
+          <button id="reviewAfter" aria-pressed="false" aria-controls="afterPanel">После входа</button>
+        </div>
       </div>
       <small id="reviewTargetError" class="exit" role="status"></small>
       <div id="reviewTargetResults">
@@ -214,6 +225,27 @@ details{margin-top:16px;line-height:1.65}summary{cursor:pointer;width:fit-conten
           <div><small>Медиана времени до первого касания</small><b class="targetValue" id="reviewTargetTime"></b><small id="reviewTargetTimeNote"></small></div>
         </div>
         <div class="statsNote" id="reviewTargetBasis"></div>
+        <section id="afterPanel" aria-label="Достижение цели после входа" hidden>
+          <div class="statsHead">
+            <b id="afterAge"></b>
+            <input id="afterSlider" type="range" min="1" step="1" aria-label="Сколько свечей прошло с момента входа" autocomplete="off">
+            <button id="afterReset">К последнему моменту</button>
+          </div>
+          <div id="afterState" class="statsNote"></div>
+          <div id="afterSample" hidden>
+            <div class="reviewGrid">
+              <div><small>Достигли цели позже · похожее движение</small><b class="targetValue" id="afterSimilarRate"></b><small id="afterSimilarCount"></small></div>
+              <div><small>Достигли цели позже · все на этом сроке</small><b class="targetValue" id="afterAllRate"></b><small id="afterAllCount"></small></div>
+            </div>
+            <div class="statsNote" id="afterBasis"></div>
+          </div>
+        </section>
+        <div class="statsHead" id="tradeLevels" hidden>
+          <b>На момент входа</b>
+          <span id="zoneEntry"></span><span id="zoneTarget" class="buy"></span>
+          <span id="zoneStop" class="sell"></span><span id="zoneActivation" class="exit"></span>
+          <small id="zoneNote"></small>
+        </div>
       </div>
     </section>
     <details id="reviewHistory"><summary>Сравнить прошлые сделки</summary>

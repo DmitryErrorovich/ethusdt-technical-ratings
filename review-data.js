@@ -17,6 +17,7 @@ const ReviewData=((stats)=>{
   const targetsByMinutes={15:5,60:15,240:25};
   const defaultTarget=barMs=>targetsByMinutes[barMs/60000];
   const targetPrice=(entry,d,pct)=>entry*(1+d*pct/100);
+  const reachedLevel=(price,open,d,level)=>d*(price-open)>0&&d*(price-level)>=-Number.EPSILON*level*8;
 
   // A candle identifies a time window for a wick. Only the open is timed exactly.
   function firstTouch(m,trade,pct,barMs){
@@ -24,7 +25,7 @@ const ReviewData=((stats)=>{
     const level=targetPrice(trade.open,d,pct);
     if(!Number.isFinite(level))return null;
     const epsilon=Number.EPSILON*level*8;
-    const reached=price=>d*(price-trade.open)>0&&d*(price-level)>=-epsilon;
+    const reached=price=>reachedLevel(price,trade.open,d,level);
     for(let i=start;i<=end;i++){
       const bar=m.b[i],from=bar.t-m.b[start].t;
       if(reached(bar.o))return {from,to:from};
@@ -71,12 +72,75 @@ const ReviewData=((stats)=>{
   function targetForEntry(m,i,barMs,pct,prior=priorTrades(m,i)){
     return targetSummary(m,prior,barMs,entryPrice(m,i),m.rows[i].entry,pct);
   }
+  function completedBefore(m,before,d){
+    return m.trades.filter(tr=>tr.d===d&&tr.start>=stats.warmup&&m.b[tr.end].t<before);
+  }
   function targetFromArchive(m,before,d,entry,barMs,pct){
-    const prior=m.trades.filter(tr=>tr.d===d&&tr.start>=stats.warmup&&m.b[tr.end].t<before);
+    const prior=completedBefore(m,before,d);
     const target=targetSummary(m,prior,barMs,entry,d,pct);
     if(!target)return null;
     return {...target,sourceFirst:prior.length?m.b[prior[0].start].t:null,
       sourceLast:prior.length?m.b[prior.at(-1).start].t:null};
+  }
+
+  function tradeAt(m,i){
+    return m.pos?.start===i?m.pos:m.trades.find(tr=>tr.start===i);
+  }
+  function entryZones(m,i,price,tick){
+    const trade=tradeAt(m,i);
+    if(!trade||!Number.isFinite(price))return null;
+    const {open,d,start,end}=trade;
+    // At the fill only the previous ATR is available. The row stop already
+    // includes the entry candle's subsequent ratchet and ATR update.
+    const atr=m.vol[i-1];
+    const level=factor=>Number.isFinite(atr)?Math.round((open+d*factor*atr)/tick)*tick:null;
+    return {start,end,exitAtOpen:trade.why==='Разворот',open,target:price,stop:level(-3),activation:level(5)};
+  }
+
+  // Sample exactly the first n complete candles, without the next open or
+  // any part of the exit candle. A negative move is adverse for either side.
+  function checkpoint(m,trade,n,pct){
+    const {start,open,d}=trade,level=targetPrice(open,d,pct);
+    const move=price=>100*d*(price-open)/open;
+    let worst=0;
+    for(let i=start;i<start+n;i++){
+      const bar=m.b[i];
+      if(reachedLevel(d>0?bar.h:bar.l,open,d,level))return null;
+      worst=Math.min(worst,move(d>0?bar.l:bar.h));
+    }
+    return {move:move(m.b[start+n-1].c),worst};
+  }
+  // A reversal closes at the next open, at the same timestamp as the
+  // preceding close. For other exits the candle close confirms the outcome.
+  const barsToExit=trade=>trade.end-trade.start+Number(trade.why!=='Разворот');
+  function afterEntry(m,i,source,barMs,pct,requested=null){
+    const trade=tradeAt(m,i);
+    if(!trade||!Number.isFinite(pct)||pct<=0||targetPrice(trade.open,trade.d,pct)<0)return null;
+    const lastClosed=m.b.length-1-Number(!!m.live);
+    const closed=trade.end!=null&&(trade.end<=lastClosed||trade.why==='Разворот');
+    const max=closed?barsToExit(trade):lastClosed-i+1;
+    const n=Math.min(max,Math.max(1,requested??max));
+    const state={n,max};
+    if(closed&&n===max){
+      const touch=firstTouch(m,trade,pct,barMs);
+      return {...state,status:touch?.ambiguous?'uncertain':touch?'closedHit':'closedMiss'};
+    }
+    if(!n)return {...state,status:'waiting'};
+    const now=checkpoint(m,trade,n,pct);
+    if(!now)return {...state,status:'hit'};
+    const eligible=[],similar=[],tolerance=.5;
+    const prior=completedBefore(source,m.b[i].t,trade.d);
+    for(const past of prior){
+      if(barsToExit(past)<=n)continue;
+      const then=checkpoint(source,past,n,pct);
+      if(!then)continue;
+      eligible.push(past);
+      if(Math.abs(then.move-now.move)<=tolerance+1e-10&&
+         Math.abs(then.worst-now.worst)<=tolerance+1e-10)similar.push(past);
+    }
+    const summarize=rows=>targetSummary(source,rows,barMs,trade.open,trade.d,pct);
+    return {...state,...now,status:'open',tolerance,at:m.b[i+n-1].t+barMs,
+      sameAge:summarize(eligible),similar:summarize(similar)};
   }
 
   // With a context step, group ETH trades by BTC bias. Otherwise group
@@ -104,6 +168,6 @@ const ReviewData=((stats)=>{
       first:prior.length?m.b[prior[0].start].t:null,last:prior.length?m.b[prior.at(-1).start].t:null,
       groups:groups.map(stats.metrics)};
   }
-  return {context,review,targetSummary,targetForEntry,targetFromArchive,entryPrice,defaultTarget};
+  return {context,review,targetSummary,targetForEntry,targetFromArchive,entryPrice,defaultTarget,entryZones,afterEntry};
 })(typeof module==='undefined'?EntryStats:require('./entry-stats.js'));
 if(typeof module!=='undefined')module.exports=ReviewData;

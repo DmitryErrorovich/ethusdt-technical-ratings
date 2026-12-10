@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {context,review,targetSummary}=require('./review-data.js');
+const {context,review,targetSummary,entryZones,afterEntry}=require('./review-data.js');
 const step=3600000;
 const b=Array.from({length:220},(_,i)=>({t:i*step}));
 const btc={b,live:true,scores:b.map(({t},i)=>({t,All:i===199?.4:i===200?-.3:0}))};
@@ -27,6 +27,87 @@ test('BTC rating requires the exact UTC close, sufficient history, and a closed 
 });
 
 const quarter=15*60000;
+test('entry zones reflect the pre-entry ATR even for a same-bar stop, with tick rounding',()=>{
+  const {simulate}=require('./core.js');
+  for(const d of [1,-1]){
+    const b=[{o:100,h:100,l:100,c:100},{o:100,h:100,l:100,c:100}];
+    const ratings=[{n:1,All:d}],vol=[1.11,4],options={tick:.25};
+    const atOpen=simulate(b,ratings,[vol[0]],options).pos;
+    for(const stopped of [false,true]){
+      if(stopped)b[1][d>0?'l':'h']=100-5*d;
+      const m={b,vol,...simulate(b,ratings,vol,options)};
+      const prior=structuredClone(m);
+      const levels=entryZones(m,1,100+3*d,.25);
+      assert.equal(levels.stop,atOpen.stop);
+      assert.equal(levels.activation,atOpen.activation);
+      assert.equal(levels.target,100+3*d);
+      assert.equal(levels.end,stopped?1:undefined);
+      assert.deepEqual(m,prior);
+    }
+  }
+});
+
+function elapsedFixture(d){
+  const price=x=>100+d*(x-100);
+  const candle=(i,h=101,l=98.5,c=99)=>({t:i*step,o:100,c:price(c),h:price(d>0?h:l),l:price(d>0?l:h)});
+  const source={b:Array.from({length:300},(_,i)=>candle(i)),trades:[],rows:Array.from({length:300},()=>({stop:price(97)}))};
+  function add(start,end){
+    source.trades.push({start,end,d,open:100,why:'Стоп',stop:price(97),close:price(97)});
+    source.b[end]=candle(end,101,96);
+  }
+  add(195,199); // before warmup
+  add(200,204);source.b[203]=candle(203,104);
+  add(210,213);source.b[213]=candle(213,104,96); // ambiguous exit
+  add(220,224);source.b[222]=candle(222,101,98.5,99.5); // on the tolerance boundary
+  add(230,234);source.b[232]=candle(232,101,98.5,99.6);
+  add(240,244);source.b[240]=candle(240,101,97.8);
+  add(250,254);source.b[252]=candle(252,103); // already hit
+  add(260,262); // already closed
+  add(264,268);source.trades.at(-1).d=-d;
+  add(269,272);source.trades.at(-1).why='Разворот'; // already reversed at the checkpoint
+  add(273,280); // exits on the selected entry candle
+  add(285,290); // future
+  const m={b:[candle(280),candle(281),candle(282),candle(283,110,90)],live:true,
+    pos:{d,start:0,open:100},trades:[],rows:[{},{},{stop:price(97)},{}]};
+  return {m,source,candle};
+}
+
+test('elapsed statistics use prior completed trades, matching age, signed move and worst excursion',()=>{
+  for(const d of [1,-1]){
+    const {m,source,candle}=elapsedFixture(d);
+    const original=structuredClone([m,source]);
+    const r=afterEntry(m,0,source,step,3);
+    assert.deepEqual([r.status,r.n,r.max,r.at,r.move,r.worst],['open',3,3,283*step,-1,-1.5]);
+    assert.equal(r.sameAge.n,5);
+    assert.deepEqual([r.similar.n,r.similar.hits,r.similar.ambiguous],[3,1,1]);
+    assert.equal(r.similar.low,100/3);
+    assert.equal(r.similar.high,200/3);
+    assert.deepEqual([m,source],original);
+    assert.equal(afterEntry(m,0,source,step,1).status,'hit');
+    const earlier=afterEntry(m,0,source,step,3,1);
+    m.b[1]=candle(281,106,94);
+    assert.deepEqual(afterEntry(m,0,source,step,3,1),earlier);
+    assert.equal(afterEntry(m,0,source,step,3).status,'hit');
+    m.b=m.b.slice(0,1);
+    assert.equal(afterEntry(m,0,source,step,3).status,'waiting');
+  }
+});
+
+test('elapsed estimates stop at a confirmed exit and stay at the prior close for a provisional stop',()=>{
+  const {m,source}=elapsedFixture(1);
+  m.trades.push({...m.pos,end:3,close:97,stop:97,why:'Стоп'});
+  m.pos=null;
+  assert.equal(afterEntry(m,0,source,step,3).status,'open');
+  m.live=false;
+  assert.equal(afterEntry(m,0,source,step,3).status,'uncertain');
+  assert.equal(afterEntry(m,0,source,step,3,2).status,'open');
+  m.b[3].h=101;
+  assert.equal(afterEntry(m,0,source,step,3).status,'closedMiss');
+  m.live=true;m.trades[0].why='Разворот';
+  assert.equal(afterEntry(m,0,source,step,3).status,'closedMiss');
+  assert.equal(afterEntry(m,0,source,step,1).status,'closedHit');
+  assert.equal(afterEntry(m,0,{...source,trades:[]},step,3,1).similar.low,null);
+});
 // Mirror a long fixture around 100 to exercise the exact same path for a short.
 function targetCase(d,candles,{barMs=quarter,why='Стоп',close=98,stop=98,activation,active=false}={}){
   const price=x=>x==null?x:100+d*(x-100);

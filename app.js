@@ -380,6 +380,13 @@ function draw(){
     const s=m.rows[i].stop;
     if(Number.isFinite(s)){min=Math.min(min,s);max=Math.max(max,s);}
   }
+  const plan=review.zones;
+  const showPlan=plan&&plan.start<=end&&(plan.end==null||plan.end-Number(plan.exitAtOpen)>=start);
+  if(showPlan){
+    for(const level of [plan.open,plan.target,plan.stop,plan.activation]){
+      if(Number.isFinite(level)){min=Math.min(min,level);max=Math.max(max,level)}
+    }
+  }
   const pad=(max-min||min*.01)*.135;
   for(const z of zones){min=Math.min(min,z.low);max=Math.max(max,z.high)}
   let trendSegment=null;
@@ -450,6 +457,25 @@ function draw(){
     g.fillStyle=color+'30';
     g.fillRect(begin,center-height/2,right-begin,height);
     stroke(begin,center,right,center,color+'ad',[2,3]);
+  }
+  if(showPlan){
+    const from=Math.max(left,x(plan.start)-dx/2);
+    const to=plan.end==null?right:Math.min(right,x(plan.end)+(plan.exitAtOpen?-dx/2:dx/2));
+    const entryY=y(plan.open);
+    function band(level,color){
+      if(!Number.isFinite(level))return;
+      const edge=y(level);
+      g.fillStyle=color+'27';
+      g.fillRect(from,Math.min(entryY,edge),to-from,Math.abs(edge-entryY));
+      stroke(from,edge,to,edge,color,[],1.5);
+    }
+    band(plan.target,buy);
+    band(plan.stop,sell);
+    stroke(from,entryY,to,entryY,entryColor,[],1.5);
+    if(Number.isFinite(plan.activation)){
+      const activationY=y(plan.activation);
+      stroke(from,activationY,to,activationY,exitColor,[6,4],1.6);
+    }
   }
   if(pinned){
     const u=x(focus),width=Math.max(8,dx);

@@ -122,6 +122,57 @@ test('hosted target review replaces the chart sample with a separate long archiv
   assert.deepEqual(structuredClone(run('market.model[tf]')),original);
 });
 
+test('optional trade zones and elapsed comparisons track selection and target without writing into the strategy',async()=>{
+  const {nodes,requests,run,select}=viewer({trend:true,hosted:true});
+  await settled();
+  nodes.review.onclick();
+  await settled();await settled();
+  assert.equal(nodes.tradeLevels.hidden,true);
+  assert.equal(nodes.afterPanel.hidden,true);
+  const input=nodes.reviewTargetPct;
+  const change=value=>{input.value=value;input.oninput()};
+  const original=structuredClone(run('market.model[tf]'));
+  const requestCount=requests.length;
+  nodes.reviewZones.onclick();
+  assert.equal(nodes.tradeLevels.hidden,false);
+  assert.equal(nodes.afterPanel.hidden,true);
+  nodes.reviewAfter.onclick();
+  assert.equal(nodes.afterPanel.hidden,false);
+  const index=original.trades.findLast(t=>t.end-t.start>=3).start;
+  run(`review.select(${index},true)`);
+  change('20');
+  assert.equal(run('review.zones.start'),index);
+  assert.equal(nodes.afterAge.textContent,'Сделка закрыта');
+  nodes.afterSlider.value='1';nodes.afterSlider.oninput();
+  assert.equal(nodes.afterSample.hidden,false);
+  assert.match(nodes.afterAge.textContent,/15 мин/);
+  assert.match(nodes.afterBasis.textContent,/0,5/);
+  const past=nodes.afterAllCount.textContent;
+  nodes.reviewZones.onclick();
+  assert.equal(run('review.zones'),null);
+  assert.equal(nodes.afterAllCount.textContent,past);
+  nodes.reviewZones.onclick();
+  change('0,75');
+  const target=require('./review-data.js').targetForEntry(original,index,intervals['15m'],.75);
+  assert.equal(run('review.zones.target'),target.price);
+  assert.equal(nodes.afterSlider.value,'1');
+  change('');
+  assert.equal(run('review.zones'),null);
+  assert.equal(nodes.afterPanel.hidden,true);
+  change('20');
+  nodes.afterReset.onclick();
+  assert.equal(nodes.afterAge.textContent,'Сделка закрыта');
+  assert.equal(requests.length,requestCount);
+  assert.deepEqual(structuredClone(run('market.model[tf]')),original);
+  select('BTCUSDT');await settled();await settled();
+  assert.equal(run('review.zones.start'),run('review.index'));
+  assert.equal(nodes.afterPanel.hidden,false);
+  assert.ok(run('review.zones.open')>60000);
+  nodes.review.onclick();
+  assert.equal(run('review.zones'),null);
+  assert.equal(nodes.afterPanel.hidden,true);
+});
+
 test('a long archive remains bound to its requested timeframe during fast switching',async()=>{
   let release;
   const {nodes,run}=viewer({trend:true,hosted:true,waitForHistory:new Promise(resolve=>{release=resolve})});

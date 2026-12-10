@@ -525,13 +525,18 @@ function draw(){
   const entries=[];
   for(let k=start;k<=end;k++){
     if(!m.rows[k].entry)continue;
-    const price=ReviewData.entryPrice(m,k);
-    // Keep the side pointer clear of a reversal diamond at the same price.
-    const inset=m.rows[k].exits.some(ex=>ex.why==='Разворот')?Math.max(sz+2,body/2):body/2;
-    entries.push({i:k,price,x:Math.max(sz+2,x(k)-inset),y:y(price)});
+    const price=ReviewData.entryPrice(m,k),level=y(price);
+    // A reversal can share the fill price. A re-entry can follow an exit one candle earlier.
+    const nearLevel=ex=>Math.abs(y(ex.close)-level)<2*sz+2;
+    const inset=m.rows[k].exits.some(nearLevel)?Math.max(sz+2,body/2):body/2;
+    const previousExit=k>start&&dx<inset+2*sz+3&&m.rows[k-1].exits.some(nearLevel);
+    const edge=previousExit&&x(k)+inset+sz+2<=right?1:-1;
+    const tip=Math.max(sz+2,x(k)+edge*inset),base=tip+edge*(sz+1);
+    entries.push({i:k,price,tip,base,x:(tip+base)/2,y:level});
   }
-  const pointed=hit&&entries.find(p=>hover.x>=p.x-sz-2&&hover.x<=p.x+1&&Math.abs(hover.y-p.y)<=sz);
-  const i=pointed?pointed.i:hit?Math.min(end,start+Math.max(0,Math.floor((hover.x-left)/dx))):pinned?focus:end;
+  const pointed=hit&&entries.find(p=>Math.abs(hover.x-p.x)<=(sz+3)/2&&Math.abs(hover.y-p.y)<=sz);
+  let i=pinned?focus:end;
+  if(hit)i=pointed?.i??Math.min(end,start+Math.max(0,Math.floor((hover.x-left)/dx)));
   const active=hit&&m.rows[i].entry?i:selected;
   const guide=active>=0?entries.find(p=>p.i===active):entries.at(-1);
   if(guide){
@@ -573,8 +578,8 @@ function draw(){
     }
   }
   for(const p of entries){
-    marker([[p.x,p.y],[p.x-sz-1,p.y-sz*.85],[p.x-sz-1,p.y+sz*.85]],entryColor);
-    if(targets)targets.push({i:p.i,x:p.x-sz/2,y:p.y});
+    marker([[p.tip,p.y],[p.base,p.y-sz*.85],[p.base,p.y+sz*.85]],entryColor);
+    if(targets)targets.push({i:p.i,x:p.x,y:p.y});
   }
   geom={left,dx,start,end,count,right,targets};
   const bar=b[i],row=m.rows[i],score=m.scores[i];

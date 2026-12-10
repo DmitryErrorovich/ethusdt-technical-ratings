@@ -186,21 +186,38 @@ test('entry arrows and price pointers select the same fill on either side of the
   const model=run('market.model[tf]');
   for(const direction of [1,-1]){
     const index=model.rows.findLastIndex(row=>row.entry===direction);
+    const other=model.rows.findLastIndex(row=>row.entry===-direction);
     assert.ok(index>0);
     run(`review.select(${index},true)`);
     const [arrow,pointer]=run('geom.targets').filter(t=>t.i===index);
-    assert.ok(pointer.x<arrow.x);
+    assert.notEqual(pointer.x,arrow.x);
     assert.ok((arrow.y-pointer.y)*direction>0);
     const price=run(`fmt(ReviewData.entryPrice(market.model[tf],${index}))`);
     assert.ok(run('tags').some(tag=>tag.text===price&&tag.y===pointer.y));
     run(`hover={x:${pointer.x},y:${pointer.y}};draw()`);
     assert.ok(nodes.hover.innerHTML.includes('Вход · '+(direction===1?'Лонг':'Шорт')+' · '+price));
     for(const t of [arrow,pointer]){
-      run('review.select(geom.targets.find(t=>t.i!==review.index)?.i,false)');
+      run(`review.select(${other},false)`);
+      assert.equal(run('review.index'),other);
       const event={clientX:t.x,clientY:t.y,offsetX:t.x,offsetY:t.y,pointerId:1};
       nodes.chart.onpointerdown(event);nodes.chart.onpointerup(event);
       assert.equal(run('review.index'),index);
     }
+    // Simulate an exit immediately before this entry, at the same level.
+    run(`review.select(${other},false)`);
+    assert.equal(run('review.index'),other);
+    const prior=model.rows[index-1],exits=prior.exits;
+    prior.exits=[{close:run(`ReviewData.entryPrice(market.model[tf],${index})`)}];
+    run('draw()');
+    const [,flipped]=run('geom.targets').filter(t=>t.i===index);
+    assert.ok(flipped.x>arrow.x);
+    assert.equal(flipped.y,pointer.y);
+    run(`hover={x:${flipped.x},y:${flipped.y}};draw()`);
+    assert.ok(nodes.hover.innerHTML.includes('Вход · '+(direction===1?'Лонг':'Шорт')+' · '+price));
+    prior.exits=exits;
+    const tap={clientX:flipped.x,clientY:flipped.y,offsetX:flipped.x,offsetY:flipped.y,pointerId:1};
+    nodes.chart.onpointerdown(tap);nodes.chart.onpointerup(tap);
+    assert.equal(run('review.index'),index);
   }
 });
 

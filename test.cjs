@@ -123,6 +123,22 @@ test('Stop inside entry bar uses previous ATR, not final entry-bar ATR',()=>{
 test('Stop crossed in a gap fills at open',()=>{
   a.equal(sim([bar(100),bar(100),bar(95)],[1,0,0]).trades[0].close,95);
 });
+for(const direction of [1,-1]){
+  const side=direction===1?'long':'short';
+  test(side+' visits the low first on a decimal tie and the nearer extreme one tick either side',()=>{
+    const open=1400.13,low=1394.12;
+    for(const [high,longReason,longClose,shortReason,shortClose] of [
+      [1406.13,'Трейлинг',1404.13,'Стоп',1403.13], // high is one tick closer
+      [1406.14,'Стоп',1397.13,'Трейлинг',1396.12], // 601 ticks to either extreme
+      [1406.15,'Стоп',1397.13,'Трейлинг',1396.12]  // low is one tick closer
+    ]){
+      const {trades}=sim([bar(open),bar(open,high,low,open)],[direction,0]);
+      a.equal(trades.length,1);
+      a.equal(trades[0].why,direction===1?longReason:shortReason);
+      a.equal(Number(trades[0].close.toFixed(2)),direction===1?longClose:shortClose);
+    }
+  });
+}
 test('5 ATR is activation only; trailing distance is 2 ATR',()=>{
   const {rows,trades}=sim([bar(100),bar(100,105,99,104),bar(104,108,103.5,105)],[1,0,0]);
   a.equal(rows[1].active,true);

@@ -483,7 +483,11 @@ const TR = (() => {
         update(vol[i-1]);
       }
       if(pos){
-        const path=h-o<o-l?[o,h,l,c]:[o,l,h,c];
+        // Compare exchange tick counts so equal decimal distances visit the low first.
+        const openTicks=Math.round(o/tick);
+        const ticksUp=Math.round(h/tick)-openTicks;
+        const ticksDown=openTicks-Math.round(l/tick);
+        const path=ticksUp<ticksDown?[o,h,l,c]:[o,l,h,c];
         const d=pos.d;
         for(let k=0;k<4;k++){
           const x=path[k];

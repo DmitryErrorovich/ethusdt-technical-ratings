@@ -27,6 +27,62 @@ test('BTC rating requires the exact UTC close, sufficient history, and a closed 
 });
 
 const quarter=15*60000;
+test('alignment matches the full as-of signature and counts only completed, covered trades',()=>{
+  const {alignment}=require('./review-data.js');
+  const start=Date.UTC(2026,0,1),hour=4*quarter;
+  function series(step,n,offset){
+    const b=Array.from({length:n},(_,i)=>({t:start+(i-offset)*step,o:100,h:101,l:99,c:100}));
+    return {b,scores:b.map(({t})=>({t,All:.7,MAs:-.8})),rows:b.map(()=>({entry:0,open:100})),live:false};
+  }
+  const m=series(quarter,241,0),hourly=series(hour,270,205),slow=series(4*hour,230,205);
+  const btc=series(hour,270,205);
+  const idx=(s,t)=>(t-s.b[0].t)/(s.b[1].t-s.b[0].t);
+  const beforeIndex=(s,t,step)=>idx(s,t-t%step-step);
+  const at=i=>beforeIndex(hourly,m.b[i].t,hour);
+  const entry=237; // quarter past the hour
+  for(const s of m.scores)s.MAs=.8;
+  for(const s of btc.scores)s.All=-.1; // inclusively neutral
+  hourly.scores[at(entry)+1].MAs=.8; // the ongoing hour must be ignored
+  m.rows[entry].entry=1;
+  function trade(start,end=start+1,d=1){
+    return {start,end,d,open:100,close:99,stop:97,why:'Стоп'};
+  }
+  m.trades=[trade(198),trade(201),trade(205),trade(209),trade(213),trade(217),
+    trade(221,222,-1),trade(225,237),trade(238,239)];
+  m.b[201].h=103; // confirmed target on the entry candle
+  m.b[206].h=103; // ambiguous target on the exit candle
+  hourly.scores[at(209)].MAs=.8; // mismatch on one timeframe
+  btc.scores[at(213)].All=.11; // mismatch only on BTC
+  btc.scores[at(217)].t++; // missing the precise required candle
+  const columns=[{primary:true,step:quarter,group:'MAs'},
+    {sources:[hourly],step:hour,group:'MAs'},{sources:[slow],step:4*hour,group:'MAs'},
+    {sources:[btc],step:hour,group:'All'}];
+  const result=()=>alignment(m,entry,m,columns,quarter,2);
+  let r=result();
+  assert.deepEqual(r.readings.map(x=>x.direction),[1,-1,-1,0]);
+  assert.equal(r.readings[1].closeTime,m.b[entry-1].t);
+  assert.deepEqual([r.eligible,r.covered,r.target.n,r.target.hits,r.target.ambiguous],[5,4,2,1,1]);
+  assert.deepEqual([r.target.low,r.target.high],[50,100]);
+  btc.scores[at(entry)].All=.1;
+  assert.equal(result().target.n,2);
+  btc.scores[at(entry)].All=-.11;
+  assert.equal(result().target.n,0);
+  assert.equal(result().target.low,null);
+  columns[3].sources=[];
+  assert.equal(result().target,null);
+  const snapshot=structuredClone(btc),k=at(entry);
+  snapshot.live=true;snapshot.b.length=k+1;
+  columns[3].sources=[snapshot];
+  assert.equal(result().readings[3],null);
+  columns[3].sources=[snapshot,btc];
+  assert.equal(result().readings[3].direction,-1);
+
+  // A stale archive's provisional final stop must stay out even for a later selection.
+  const old=structuredClone(m);
+  old.b.length=207;old.live=true;old.trades=[trade(201),trade(205)];
+  assert.equal(alignment(m,entry,old,columns,quarter,2).eligible,1);
+});
+
 test('entry zones reflect the pre-entry ATR even for a same-bar stop, with tick rounding',()=>{
   const {simulate}=require('./core.js');
   for(const d of [1,-1]){

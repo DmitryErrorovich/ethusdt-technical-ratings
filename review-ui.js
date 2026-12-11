@@ -11,7 +11,7 @@ function createReview(){
   const stamp=t=>date(t)+' '+clock(t);
   const targetInput=$('reviewTargetPct'),targetValues={};
   let targetFrame=null;
-  let zonesEnabled=false,afterEnabled=false,zones=null;
+  let zonesEnabled=false,afterEnabled=false,alignmentEnabled=false,zones=null;
   let targetNow=null,requestedBars=null,afterKey='';
   function parsePercent(raw){
     const text=typeof raw==='string'?raw.trim():'';
@@ -25,12 +25,10 @@ function createReview(){
     targetInput.value=Number.isFinite(parsePercent(saved))?saved:String(ReviewData.defaultTarget(TR.intervals[tf]));
     targetFrame=tf;
   }
-  function getArchive(){
+  function archiveSeries(symbol,interval,request=true){
     if(!hosted&&!local)return {short:true};
-    const interval=tf,symbol=market.symbol,key=symbol+'/'+interval,cache=archives[key]??={models:{}};
-    if(cache.series&&!cache.models[market.group])
-      cache.models[market.group]=TR.analyze(cache.series,market.group,market.tick);
-    if(cache.series||cache.loading||Date.now()<cache.retry)return cache;
+    const key=symbol+'/'+interval,cache=archives[key]??={models:{}};
+    if(!request||cache.series||cache.loading||Date.now()<cache.retry)return cache;
     cache.loading=true;
     const url=(hosted?'/api/history':'/history')+'?'+new URLSearchParams({symbol,interval});
     fetch(url,{cache:'default',signal:AbortSignal.timeout(65000)}).then(async response=>{
@@ -50,6 +48,27 @@ function createReview(){
       if(enabled)update();
     });
     return cache;
+  }
+
+  function getArchive(){
+    const cache=archiveSeries(market.symbol,tf);
+    if(cache.series&&!cache.models[market.group]){
+      cache.models[market.group]=TR.analyze(cache.series,market.group,market.tick);
+      delete cache.contextScores;
+    }
+    return cache;
+  }
+
+  function archivedRatings(cache){
+    if(!cache.series)return null;
+    const model=Object.values(cache.models)[0];
+    if(model)return model;
+    if(!cache.contextScores){
+      const {b,live}=cache.series;
+      const scores=TR.ratings(live?b.slice(0,-1):b).map(({t,All,MAs,Oscillators})=>({t,All,MAs,Oscillators}));
+      cache.contextScores={b,live,scores};
+    }
+    return cache.contextScores;
   }
 
   // Load just the necessary BTC interval when inspecting ETH. This cache
@@ -136,6 +155,55 @@ function createReview(){
       (sameAge.ambiguous?' Верхняя граница включает спорные касания.':'')+
       ' Показана историческая частота.';
   }
+  function showAlignment(m){
+    const step=TR.intervals[tf],time=m.b[index].t;
+    const base=archives[market.symbol+'/'+tf],archived=base?.models[market.group];
+    const archiveEnd=archived&&archived.b.at(-1).t+(archived.live?0:step);
+    const history=archived&&archiveEnd>=time?archived:m;
+    const columns=keys.map(frame=>({pair:market,frame,group:market.group,primary:frame===tf}));
+    if(market===eth)columns.push({pair:btc,frame:'1h',group:'All'});
+    let loading=Object.values(archives).some(c=>c.loading),failed=!!base?.error,peerLoading=false;
+    for(const col of columns){
+      col.step=TR.intervals[col.frame];
+      if(col.primary)continue;
+      // Fetch additional archives one at a time and only while this panel is visible.
+      const cache=archiveSeries(col.pair.symbol,col.frame,!loading);
+      loading||=!!cache.loading;
+      failed||=!!cache.error;
+      const archive=archivedRatings(cache);
+      let chart=col.pair.model[col.frame];
+      if(col.pair!==market){
+        const peer=archive&&archive.scores.at(-1)?.t>=time-time%col.step-col.step?
+          sources[col.frame]:getSource(col.frame,m);
+        chart=peer?.data??chart;
+        peerLoading=!!peer?.loading;
+      }
+      col.sources=[archive,chart];
+    }
+    const {readings,eligible,covered,first,last,target}=ReviewData.alignment(m,index,history,columns,step,targetNow.pct);
+    $('alignRows').innerHTML=columns.map(({pair,frame},j)=>{
+      const r=readings[j],d=r?.direction;
+      const label=r?(d===1?'▲ Лонг':d===-1?'▼ Шорт':'● Нейтрально'):'Нет данных';
+      return '<tr><th scope="row">'+pair.symbol.replace('USDT','')+' · '+frames[frame]+'</th>'+
+        '<td class="'+cls(d??0)+'">'+label+'</td><td>'+(r?signed(r.value):'—')+'</td></tr>';
+    }).join('');
+    $('alignTitle').textContent='Цель '+String(targetNow.pct).replace('.',',')+'% до выхода';
+    $('alignRate').textContent=target?.n?fmt(target.low,1)+(target.ambiguous?'–'+fmt(target.high,1):'')+'%':'—';
+    $('alignCount').textContent=target?'Подходящих сделок '+target.n+
+      (target.n?' · достигли цели '+target.hits+' из '+target.n+
+        (target.ambiguous?' · спорных '+target.ambiguous:'')+(target.n<30?' · мало данных':''):''):
+      'Для выбранного входа пока нет полного набора рейтингов.';
+    $('alignCoverage').textContent='Полный набор рейтингов у '+covered+' из '+eligible+' прошлых '+
+      (m.rows[index].entry>0?'лонгов':'шортов')+' до этого входа. '+
+      (covered?'Доступные входы с '+date(first)+' по '+date(last)+'. ':'')+
+      (history===m?'История графика. ':'Расширенная история. ')+
+      (loading?'Загружаются архивы.':peerLoading?'Загружается история BTC.':failed?'Часть архивов недоступна. Учтены доступные свечи.':
+        archived&&archiveEnd<time?'Архив ещё не охватывает дату входа.':'');
+    $('alignRule').textContent='На момент входа · '+stamp(time)+'. Последняя закрытая свеча каждого интервала. '+
+      'Выше +0,1 — лонг, ниже −0,1 — шорт, между ними — нейтрально. '+
+      (market===eth?'Для ETH используется выбранная группа, для BTC — общий рейтинг.':'Используется выбранная группа рейтинга.')+
+      ' Учитывается точное совпадение всех направлений.';
+  }
   function showExtras(){
     const m=market.model[tf];
     const available=enabled&&index>=0&&targetNow&&m;
@@ -150,6 +218,8 @@ function createReview(){
     }
     $('afterPanel').hidden=!available||!afterEnabled;
     if(available&&afterEnabled)showAfter(m);
+    $('alignPanel').hidden=!available||!alignmentEnabled;
+    if(available&&alignmentEnabled)showAlignment(m);
   }
   function showTarget({target,d},archive){
     targetNow=target;
@@ -298,6 +368,11 @@ function createReview(){
     afterEnabled=!afterEnabled;
     $('reviewAfter').setAttribute('aria-pressed',String(afterEnabled));
     requestedBars=null;
+    showExtras();
+  };
+  $('reviewAlignment').onclick=()=>{
+    alignmentEnabled=!alignmentEnabled;
+    $('reviewAlignment').setAttribute('aria-pressed',String(alignmentEnabled));
     showExtras();
   };
   $('afterSlider').oninput=()=>{

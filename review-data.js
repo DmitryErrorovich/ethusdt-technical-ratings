@@ -4,14 +4,10 @@ const ReviewData=((stats)=>{
   // Binance spot bars align to UTC. Require the exact last closed bar,
   // not merely the newest score in the cache or a neighbouring timestamp.
   function context(source,step,time,d){
-    const t=time-time%step-step;
-    const i=(t-source?.b[0]?.t)/step;
-    if(!Number.isInteger(i)||i+1<stats.warmup||source.b[i]?.t!==t||
-       (source.live&&i===source.b.length-1))return null;
-    const s=source.scores[i];
-    if(s?.t!==t||!Number.isFinite(s.All))return null;
-    const bias=s.All>.1?1:s.All<-.1?-1:0;
-    return {closeTime:t+step,value:s.All,category:!bias?2:bias===d?1:3};
+    const reading=closedRating(source,step,time,'All');
+    if(!reading)return null;
+    const {closeTime,value,direction}=reading;
+    return {closeTime,value,category:!direction?2:direction===d?1:3};
   }
 
   const targetsByMinutes={15:5,60:15,240:25};
@@ -81,6 +77,43 @@ const ReviewData=((stats)=>{
     if(!target)return null;
     return {...target,sourceFirst:prior.length?m.b[prior[0].start].t:null,
       sourceLast:prior.length?m.b[prior.at(-1).start].t:null};
+  }
+
+  // The lookup is anchored to the entry's UTC timestamp on each independent series.
+  function closedRating(src,step,time,group){
+    if(!src?.b.length)return null;
+    const open=time-time%step-step;
+    const i=(open-src.b[0].t)/step;
+    if(!Number.isInteger(i)||i+1<stats.warmup||src.b[i]?.t!==open||
+       (src.live&&i===src.b.length-1))return null;
+    const score=src.scores[i],value=score?.[group];
+    if(score?.t!==open||!Number.isFinite(value))return null;
+    return {value,direction:value>.1?1:value<-.1?-1:0,closeTime:open+step};
+  }
+
+  function alignment(current,i,history,columns,barMs,pct){
+    const before=current.b[i].t,d=current.rows[i].entry;
+    // On the entry timeframe use the exact model that generated that fill.
+    const snapshot=(t,model)=>columns.map(col=>{
+      for(const src of col.primary?[model]:col.sources){
+        const reading=closedRating(src,col.step,t,col.group);
+        if(reading)return reading;
+      }
+      return null;
+    });
+    const readings=snapshot(before,current),complete=readings.every(Boolean),matches=[];
+    let eligible=0,covered=0,first=null,last=null;
+    for(const trade of completedBefore(history,before,d)){
+      if(history.live&&trade.end===history.b.length-1&&trade.why!=='Разворот')continue;
+      eligible++;
+      const time=history.b[trade.start].t,past=snapshot(time,history);
+      if(!past.every(Boolean))continue;
+      covered++;
+      first??=time;last=time;
+      if(complete&&past.every((r,j)=>r.direction===readings[j].direction))matches.push(trade);
+    }
+    return {readings,eligible,covered,first,last,
+      target:complete?targetSummary(history,matches,barMs,entryPrice(current,i),d,pct):null};
   }
 
   function tradeAt(m,i){
@@ -168,6 +201,6 @@ const ReviewData=((stats)=>{
       first:prior.length?m.b[prior[0].start].t:null,last:prior.length?m.b[prior.at(-1).start].t:null,
       groups:groups.map(stats.metrics)};
   }
-  return {context,review,targetSummary,targetForEntry,targetFromArchive,entryPrice,defaultTarget,entryZones,afterEntry};
+  return {context,review,targetSummary,targetForEntry,targetFromArchive,entryPrice,defaultTarget,entryZones,afterEntry,alignment};
 })(typeof module==='undefined'?EntryStats:require('./entry-stats.js'));
 if(typeof module!=='undefined')module.exports=ReviewData;

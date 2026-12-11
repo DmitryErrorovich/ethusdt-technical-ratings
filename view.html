@@ -69,7 +69,10 @@ html[data-cloud] .onlyLocal,html:not([data-cloud]) .onlyCloud{display:none}
 #trendReading{display:block;color:#f4cf67;font-weight:600}
 .reviewTarget .reviewGrid{margin-top:6px}
 .reviewTarget .targetValue{font-size:17px;font-variant-numeric:tabular-nums}
-#tradeLevels,#afterPanel{margin-top:10px;padding:10px 12px;background:var(--card);border-radius:8px}
+#tradeLevels,#afterPanel,#alignPanel{margin-top:10px;padding:10px 12px;background:var(--card);border-radius:8px}
+#alignPanel .reviewGrid{align-items:start}
+#alignPanel .statsTable{white-space:normal}
+#alignPanel .statsTable tbody tr:last-child>*{font-weight:inherit}
 #tradeLevels{gap:4px 18px}
 #tradeLevels span{white-space:nowrap}
 #zoneEntry{color:#83b9ff}
@@ -216,6 +219,7 @@ details{margin-top:16px;line-height:1.65}summary{cursor:pointer;width:fit-conten
         <div class="tools">
           <button id="reviewZones" aria-pressed="false" aria-controls="tradeLevels chart">Зоны сделки</button>
           <button id="reviewAfter" aria-pressed="false" aria-controls="afterPanel">После входа</button>
+          <button id="reviewAlignment" aria-pressed="false" aria-controls="alignPanel">Согласованность таймфреймов</button>
         </div>
       </div>
       <small id="reviewTargetError" class="exit" role="status"></small>
@@ -225,6 +229,18 @@ details{margin-top:16px;line-height:1.65}summary{cursor:pointer;width:fit-conten
           <div><small>Медиана времени до первого касания</small><b class="targetValue" id="reviewTargetTime"></b><small id="reviewTargetTimeNote"></small></div>
         </div>
         <div class="statsNote" id="reviewTargetBasis"></div>
+        <section id="alignPanel" aria-label="Согласованность таймфреймов" hidden>
+          <h3>Согласованность таймфреймов</h3>
+          <div class="reviewGrid">
+            <table class="statsTable" aria-label="Направления на момент входа">
+              <thead><tr><th scope="col">Интервал</th><th scope="col">Направление</th><th scope="col">Рейтинг</th></tr></thead>
+              <tbody id="alignRows"></tbody>
+            </table>
+            <div><small id="alignTitle"></small><b class="targetValue" id="alignRate"></b><small id="alignCount"></small>
+              <p class="statsNote" id="alignCoverage"></p></div>
+          </div>
+          <p class="statsNote" id="alignRule"></p>
+        </section>
         <section id="afterPanel" aria-label="Достижение цели после входа" hidden>
           <div class="statsHead">
             <b id="afterAge"></b>

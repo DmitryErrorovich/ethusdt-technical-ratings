@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 'use strict';
-const ReviewData=((stats)=>{
+const ReviewData=((stats,tr)=>{
+  const dayMs=86400000;
   // Binance spot bars align to UTC. Require the exact last closed bar,
   // not merely the newest score in the cache or a neighbouring timestamp.
   function context(source,step,time,d){
@@ -91,7 +92,48 @@ const ReviewData=((stats)=>{
     return {value,direction:value>.1?1:value<-.1?-1:0,closeTime:open+step};
   }
 
-  function alignment(current,i,history,columns,barMs,pct){
+  // Six consecutive closed 4h candles make one UTC day. A gap restarts the warmup.
+  function dailyRatingSeries(source){
+    const step=tr.intervals['4h'],bars=source.b,closed=bars.length-Number(!!source.live);
+    const segments=[];
+    let days;
+    for(let i=0;i+6<=closed;i++){
+      const {t,o}=bars[i];
+      if(t%dayMs!==0)continue;
+      const candles=bars.slice(i,i+6);
+      if(!candles.every((bar,j)=>bar.t===t+j*step))continue;
+      if(!days||days.at(-1).t+dayMs!==t){days=[];segments.push(days)}
+      days.push({t,o,h:Math.max(...candles.map(x=>x.h)),l:Math.min(...candles.map(x=>x.l)),
+        c:candles[5].c,v:candles.reduce((sum,x)=>sum+x.v,0)});
+      i+=5;
+    }
+    return segments.filter(b=>b.length>=stats.warmup).map(b=>({b,scores:tr.ratings(b),live:false}));
+  }
+
+  function dailyBreakdown(history,matches,daily,before,entry,d,barMs,pct){
+    const at=time=>{
+      for(const src of daily.sources){
+        const reading=closedRating(src,dayMs,time,daily.group);
+        if(reading)return reading;
+      }
+      return null;
+    };
+    const reading=at(before);
+    if(!matches)return {reading,groups:null,missing:0};
+    const buckets={aligned:[],neutral:[],opposed:[]};
+    let missing=0;
+    for(const trade of matches){
+      const past=at(history.b[trade.start].t);
+      if(!past){missing++;continue}
+      const key=past.direction===0?'neutral':past.direction===trade.d?'aligned':'opposed';
+      buckets[key].push(trade);
+    }
+    const groups=Object.fromEntries(Object.entries(buckets).map(([key,trades])=>
+      [key,targetSummary(history,trades,barMs,entry,d,pct)]));
+    return {reading,groups,missing};
+  }
+
+  function alignment(current,i,history,columns,barMs,pct,daily=null){
     const before=current.b[i].t,d=current.rows[i].entry;
     // On the entry timeframe use the exact model that generated that fill.
     const snapshot=(t,model)=>columns.map(col=>{
@@ -112,8 +154,11 @@ const ReviewData=((stats)=>{
       first??=time;last=time;
       if(complete&&past.every((r,j)=>r.direction===readings[j].direction))matches.push(trade);
     }
-    return {readings,eligible,covered,first,last,
-      target:complete?targetSummary(history,matches,barMs,entryPrice(current,i),d,pct):null};
+    const entry=complete?entryPrice(current,i):null;
+    const result={readings,eligible,covered,first,last,
+      target:complete?targetSummary(history,matches,barMs,entry,d,pct):null};
+    if(daily)result.daily=dailyBreakdown(history,complete?matches:null,daily,before,entry,d,barMs,pct);
+    return result;
   }
 
   function tradeAt(m,i){
@@ -201,6 +246,6 @@ const ReviewData=((stats)=>{
       first:prior.length?m.b[prior[0].start].t:null,last:prior.length?m.b[prior.at(-1).start].t:null,
       groups:groups.map(stats.metrics)};
   }
-  return {context,review,targetSummary,targetForEntry,targetFromArchive,entryPrice,defaultTarget,entryZones,afterEntry,alignment};
-})(typeof module==='undefined'?EntryStats:require('./entry-stats.js'));
+  return {context,review,targetSummary,targetForEntry,targetFromArchive,entryPrice,defaultTarget,entryZones,afterEntry,alignment,dailyRatingSeries};
+})(typeof module==='undefined'?EntryStats:require('./entry-stats.js'),typeof module==='undefined'?TR:require('./core.js'));
 if(typeof module!=='undefined')module.exports=ReviewData;

@@ -73,6 +73,8 @@ html[data-cloud] .onlyLocal,html:not([data-cloud]) .onlyCloud{display:none}
 #alignPanel .reviewGrid{align-items:start}
 #alignPanel .statsTable{white-space:normal}
 #alignPanel .statsTable tbody tr:last-child>*{font-weight:inherit}
+#dailyContext{border-top:1px solid var(--line);margin-top:10px;padding-top:10px}
+#dailyTable tbody tr.currentType>*{background:#252c48}
 #tradeLevels{gap:4px 18px}
 #tradeLevels span{white-space:nowrap}
 #zoneEntry{color:#83b9ff}
@@ -240,6 +242,15 @@ details{margin-top:16px;line-height:1.65}summary{cursor:pointer;width:fit-conten
               <p class="statsNote" id="alignCoverage"></p></div>
           </div>
           <p class="statsNote" id="alignRule"></p>
+          <section id="dailyContext" aria-label="Дневной контекст выбранной монеты">
+            <div class="statsHead"><h3 id="dailySymbol"></h3><b id="dailyReading"></b><small id="dailyClose"></small></div>
+            <p>Те же подходящие сделки по дневному рейтингу на момент каждого входа.</p>
+            <table class="statsTable" id="dailyTable" aria-label="Достижение выбранной цели по дневному рейтингу">
+              <thead><tr><th scope="col">Дневной рейтинг</th><th scope="col">Достигли цели</th><th scope="col">Частота</th></tr></thead>
+              <tbody id="dailyRows"></tbody>
+            </table>
+            <p class="statsNote" id="dailyCoverage"></p>
+          </section>
         </section>
         <section id="afterPanel" aria-label="Достижение цели после входа" hidden>
           <div class="statsHead">

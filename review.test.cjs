@@ -83,6 +83,67 @@ test('alignment matches the full as-of signature and counts only completed, cove
   assert.equal(alignment(m,entry,old,columns,quarter,2).eligible,1);
 });
 
+test('daily OHLCV uses six closed UTC bars, excludes partial days and restarts ratings after a gap',()=>{
+  const {dailyRatingSeries}=require('./review-data.js'),{ratings}=require('./core.js');
+  const step=4*3600000,day=6*step,start=Date.UTC(2024,0,1);
+  const b=Array.from({length:405*6},(_,i)=>({t:start+i*step,o:100+i,h:101+i,l:99+i,c:100.5+i,v:i%6+.5}));
+  // Partial first day, one missing 4h bar in day 202, last 4h bar still live.
+  const incomplete={b:b.filter((_,i)=>i>=2&&i!==202*6+2),live:true};
+  const original=structuredClone(incomplete);
+  const segments=dailyRatingSeries(incomplete);
+  assert.deepEqual(segments.map(s=>s.b.length),[201,201]);
+  assert.deepEqual(segments.map(s=>s.b[0].t),[start+day,start+203*day]);
+  assert.deepEqual(segments[0].b[0],{t:start+day,o:106,h:112,l:105,c:111.5,v:18});
+  assert.equal(segments[1].b.at(-1).t,start+403*day);
+  assert.deepEqual(segments[1].scores,ratings(segments[1].b));
+  assert.equal(dailyRatingSeries({...incomplete,live:false})[1].b.at(-1).t,start+404*day);
+  assert.deepEqual(dailyRatingSeries({b:b.slice(0,200*6),live:true}),[]);
+  assert.deepEqual(incomplete,original);
+});
+
+for(const side of [1,-1])test('daily breakdown partitions exact matches at each entry for side '+side,()=>{
+  const {alignment}=require('./review-data.js');
+  const day=86400000,hour=day/24,start=Date.UTC(2026,0,1);
+  const bars=Array.from({length:430},(_,i)=>({t:start+i*hour,o:100,h:101,l:99,c:100}));
+  const m={b:bars,rows:bars.map(()=>({entry:0,open:100})),scores:bars.map(({t})=>({t,MAs:side})),
+    live:false,trades:[]};
+  for(const i of [216,240,264,288,312,336,360,384,420]){
+    m.trades.push({start:i,end:i+1,d:side,open:100,why:'Стоп',close:100-3*side,stop:100-3*side});
+  }
+  // Three confirmed targets and one ambiguous touch on the exit candle.
+  for(const i of [216,240,312,289])bars[i][side===1?'h':'l']=100+3*side;
+  m.scores[383].MAs=-side; // fails the main alignment filter
+  const entry=408;
+  m.rows[entry].entry=side;m.rows[entry+3].entry=side;
+  const dailyBars=Array.from({length:245},(_,i)=>({t:start+(i-220)*day}));
+  const src={b:dailyBars,live:false,scores:dailyBars.map(({t})=>({t,All:1,MAs:NaN}))};
+  const previousDay=i=>220+Math.floor(i/24)-1;
+  for(const [i,r] of [[216,side],[240,.1],[264,-side],[288,side],[312,-.1],[336,-side],[entry,-side]]){
+    src.scores[previousDay(i)].MAs=r;
+  }
+  src.scores[previousDay(entry)+1].MAs=side;
+  const columns=[{primary:true,step:hour,group:'MAs'}];
+  const calculate=(i,pct,daily)=>alignment(m,i,m,columns,hour,pct,daily);
+  const daily={sources:[src],group:'MAs'},r=calculate(entry,2,daily);
+  assert.deepEqual(r.target,calculate(entry,2).target);
+  assert.deepEqual([r.target.n,r.target.hits,r.target.ambiguous],[7,3,1]);
+  assert.deepEqual(r.daily.reading,{value:-side,direction:-side,closeTime:bars[entry].t});
+  assert.deepEqual(calculate(entry+3,2,daily).daily.reading,r.daily.reading);
+  const {aligned,neutral,opposed}=r.daily.groups;
+  assert.deepEqual([aligned.n,aligned.hits,aligned.ambiguous,aligned.low,aligned.high],[2,1,1,50,100]);
+  assert.deepEqual([neutral.n,neutral.hits,opposed.n,opposed.hits,r.daily.missing],[2,2,2,0,1]);
+  assert.equal(calculate(entry,4,daily).daily.groups.aligned.high,0);
+  src.scores[previousDay(entry)].MAs=NaN;
+  assert.equal(calculate(entry,2,daily).daily.reading,null);
+  assert.deepEqual(calculate(entry,2,daily).daily.groups,r.daily.groups);
+  const missing=calculate(entry,2,{sources:[],group:'MAs'});
+  assert.equal(missing.daily.missing,7);
+  assert.equal(missing.daily.groups.aligned.low,null);
+  const noBase=alignment(m,entry,m,[...columns,{sources:[],step:hour,group:'All'}],hour,2,daily);
+  assert.equal(noBase.target,null);
+  assert.equal(noBase.daily.groups,null);
+});
+
 test('entry zones reflect the pre-entry ATR even for a same-bar stop, with tick rounding',()=>{
   const {simulate}=require('./core.js');
   for(const d of [1,-1]){

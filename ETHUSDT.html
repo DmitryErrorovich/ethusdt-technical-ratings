@@ -73,6 +73,8 @@ html[data-cloud] .onlyLocal,html:not([data-cloud]) .onlyCloud{display:none}
 #alignPanel .reviewGrid{align-items:start}
 #alignPanel .statsTable{white-space:normal}
 #alignPanel .statsTable tbody tr:last-child>*{font-weight:inherit}
+#dailyContext{border-top:1px solid var(--line);margin-top:10px;padding-top:10px}
+#dailyTable tbody tr.currentType>*{background:#252c48}
 #tradeLevels{gap:4px 18px}
 #tradeLevels span{white-space:nowrap}
 #zoneEntry{color:#83b9ff}
@@ -240,6 +242,15 @@ details{margin-top:16px;line-height:1.65}summary{cursor:pointer;width:fit-conten
               <p class="statsNote" id="alignCoverage"></p></div>
           </div>
           <p class="statsNote" id="alignRule"></p>
+          <section id="dailyContext" aria-label="Дневной контекст выбранной монеты">
+            <div class="statsHead"><h3 id="dailySymbol"></h3><b id="dailyReading"></b><small id="dailyClose"></small></div>
+            <p>Те же подходящие сделки по дневному рейтингу на момент каждого входа.</p>
+            <table class="statsTable" id="dailyTable" aria-label="Достижение выбранной цели по дневному рейтингу">
+              <thead><tr><th scope="col">Дневной рейтинг</th><th scope="col">Достигли цели</th><th scope="col">Частота</th></tr></thead>
+              <tbody id="dailyRows"></tbody>
+            </table>
+            <p class="statsNote" id="dailyCoverage"></p>
+          </section>
         </section>
         <section id="afterPanel" aria-label="Достижение цели после входа" hidden>
           <div class="statsHead">
@@ -890,7 +901,8 @@ if(typeof module!=='undefined')module.exports=EntryStats;
 
 // SPDX-License-Identifier: MPL-2.0
 'use strict';
-const ReviewData=((stats)=>{
+const ReviewData=((stats,tr)=>{
+  const dayMs=86400000;
   // Binance spot bars align to UTC. Require the exact last closed bar,
   // not merely the newest score in the cache or a neighbouring timestamp.
   function context(source,step,time,d){
@@ -981,7 +993,48 @@ const ReviewData=((stats)=>{
     return {value,direction:value>.1?1:value<-.1?-1:0,closeTime:open+step};
   }
 
-  function alignment(current,i,history,columns,barMs,pct){
+  // Six consecutive closed 4h candles make one UTC day. A gap restarts the warmup.
+  function dailyRatingSeries(source){
+    const step=tr.intervals['4h'],bars=source.b,closed=bars.length-Number(!!source.live);
+    const segments=[];
+    let days;
+    for(let i=0;i+6<=closed;i++){
+      const {t,o}=bars[i];
+      if(t%dayMs!==0)continue;
+      const candles=bars.slice(i,i+6);
+      if(!candles.every((bar,j)=>bar.t===t+j*step))continue;
+      if(!days||days.at(-1).t+dayMs!==t){days=[];segments.push(days)}
+      days.push({t,o,h:Math.max(...candles.map(x=>x.h)),l:Math.min(...candles.map(x=>x.l)),
+        c:candles[5].c,v:candles.reduce((sum,x)=>sum+x.v,0)});
+      i+=5;
+    }
+    return segments.filter(b=>b.length>=stats.warmup).map(b=>({b,scores:tr.ratings(b),live:false}));
+  }
+
+  function dailyBreakdown(history,matches,daily,before,entry,d,barMs,pct){
+    const at=time=>{
+      for(const src of daily.sources){
+        const reading=closedRating(src,dayMs,time,daily.group);
+        if(reading)return reading;
+      }
+      return null;
+    };
+    const reading=at(before);
+    if(!matches)return {reading,groups:null,missing:0};
+    const buckets={aligned:[],neutral:[],opposed:[]};
+    let missing=0;
+    for(const trade of matches){
+      const past=at(history.b[trade.start].t);
+      if(!past){missing++;continue}
+      const key=past.direction===0?'neutral':past.direction===trade.d?'aligned':'opposed';
+      buckets[key].push(trade);
+    }
+    const groups=Object.fromEntries(Object.entries(buckets).map(([key,trades])=>
+      [key,targetSummary(history,trades,barMs,entry,d,pct)]));
+    return {reading,groups,missing};
+  }
+
+  function alignment(current,i,history,columns,barMs,pct,daily=null){
     const before=current.b[i].t,d=current.rows[i].entry;
     // On the entry timeframe use the exact model that generated that fill.
     const snapshot=(t,model)=>columns.map(col=>{
@@ -1002,8 +1055,11 @@ const ReviewData=((stats)=>{
       first??=time;last=time;
       if(complete&&past.every((r,j)=>r.direction===readings[j].direction))matches.push(trade);
     }
-    return {readings,eligible,covered,first,last,
-      target:complete?targetSummary(history,matches,barMs,entryPrice(current,i),d,pct):null};
+    const entry=complete?entryPrice(current,i):null;
+    const result={readings,eligible,covered,first,last,
+      target:complete?targetSummary(history,matches,barMs,entry,d,pct):null};
+    if(daily)result.daily=dailyBreakdown(history,complete?matches:null,daily,before,entry,d,barMs,pct);
+    return result;
   }
 
   function tradeAt(m,i){
@@ -1091,8 +1147,8 @@ const ReviewData=((stats)=>{
       first:prior.length?m.b[prior[0].start].t:null,last:prior.length?m.b[prior.at(-1).start].t:null,
       groups:groups.map(stats.metrics)};
   }
-  return {context,review,targetSummary,targetForEntry,targetFromArchive,entryPrice,defaultTarget,entryZones,afterEntry,alignment};
-})(typeof module==='undefined'?EntryStats:require('./entry-stats.js'));
+  return {context,review,targetSummary,targetForEntry,targetFromArchive,entryPrice,defaultTarget,entryZones,afterEntry,alignment,dailyRatingSeries};
+})(typeof module==='undefined'?EntryStats:require('./entry-stats.js'),typeof module==='undefined'?TR:require('./core.js'));
 if(typeof module!=='undefined')module.exports=ReviewData;
 
 // SPDX-License-Identifier: MPL-2.0
@@ -1102,6 +1158,7 @@ if(typeof module!=='undefined')module.exports=ReviewData;
 function createReview(){
   let enabled=false,selection=null,indices=[],index=-1,scope='';
   const sources={},archives={};
+  const dailyCache=new WeakMap();
   const labels=['Все','Совпадает','Нейтрально','Против','С рейтингом'];
   const groupName={All:'Общий рейтинг',MAs:'Средние',Oscillators:'Осцилляторы'};
   const date=t=>new Date(t).toLocaleDateString('ru-RU');
@@ -1252,6 +1309,41 @@ function createReview(){
       (sameAge.ambiguous?' Верхняя граница включает спорные касания.':'')+
       ' Показана историческая частота.';
   }
+  function dailySources(){
+    const archive=archives[market.symbol+'/4h']?.series;
+    return [archive,market.series['4h']].filter(Boolean).flatMap(source=>{
+      if(!dailyCache.has(source))dailyCache.set(source,ReviewData.dailyRatingSeries(source));
+      return dailyCache.get(source);
+    });
+  }
+  function alignmentRate(target){
+    return target?.n?fmt(target.low,1)+(target.ambiguous?'–'+fmt(target.high,1):'')+'%':'—';
+  }
+  function showDailyAlignment(daily,target,d){
+    const {reading,groups,missing}=daily;
+    $('dailySymbol').textContent=market.symbol.replace('USDT','')+' · 1 день';
+    const label=reading?(reading.direction===1?'▲ Лонг':reading.direction===-1?'▼ Шорт':'● Нейтрально'):'Нет данных';
+    $('dailyReading').className=cls(reading?.direction??0);
+    $('dailyReading').textContent=label+(reading?' · '+signed(reading.value):'');
+    $('dailyClose').textContent=reading?'Закрытие '+new Date(reading.closeTime).toISOString().slice(0,10)+' 00:00 UTC':
+      'Для оценки нужны 200 полных дней до входа.';
+    $('dailyTable').hidden=!groups;
+    if(!groups){
+      $('dailyRows').innerHTML='';
+      $('dailyCoverage').textContent='Разбивка появится, когда известны направления основных интервалов выбранного входа.';
+      return;
+    }
+    const labels={aligned:'Совпадал со входом',neutral:'Нейтрально',opposed:'Против входа'};
+    const current=reading?(reading.direction===0?'neutral':reading.direction===d?'aligned':'opposed'):null;
+    $('dailyRows').innerHTML=Object.entries(groups).map(([key,row])=>
+      '<tr'+(key===current?' class="currentType"':'')+'><th scope="row">'+labels[key]+'</th>'+
+      '<td>'+row.hits+' из '+row.n+(row.ambiguous?' · спорных '+row.ambiguous:'')+'</td>'+
+      '<td>'+alignmentRate(row)+'</td></tr>').join('');
+    $('dailyCoverage').textContent='Дневной рейтинг известен для '+(target.n-missing)+' из '+target.n+
+      ' подходящих сделок.'+(missing?' Без дневного рейтинга — '+missing+'.':'')+
+      (Object.values(groups).some(row=>row.n>0&&row.n<30)?' В группах меньше 30 сделок выборка мала.':'')+
+      (Object.values(groups).some(row=>row.ambiguous)?' Верхняя граница включает спорные касания.':'');
+  }
   function showAlignment(m){
     const step=TR.intervals[tf],time=m.b[index].t;
     const base=archives[market.symbol+'/'+tf],archived=base?.models[market.group];
@@ -1277,7 +1369,8 @@ function createReview(){
       }
       col.sources=[archive,chart];
     }
-    const {readings,eligible,covered,first,last,target}=ReviewData.alignment(m,index,history,columns,step,targetNow.pct);
+    const {readings,eligible,covered,first,last,target,daily}=ReviewData.alignment(m,index,history,columns,step,targetNow.pct,
+      {sources:dailySources(),group:market.group});
     $('alignRows').innerHTML=columns.map(({pair,frame},j)=>{
       const r=readings[j],d=r?.direction;
       const label=r?(d===1?'▲ Лонг':d===-1?'▼ Шорт':'● Нейтрально'):'Нет данных';
@@ -1285,7 +1378,7 @@ function createReview(){
         '<td class="'+cls(d??0)+'">'+label+'</td><td>'+(r?signed(r.value):'—')+'</td></tr>';
     }).join('');
     $('alignTitle').textContent='Цель '+String(targetNow.pct).replace('.',',')+'% до выхода';
-    $('alignRate').textContent=target?.n?fmt(target.low,1)+(target.ambiguous?'–'+fmt(target.high,1):'')+'%':'—';
+    $('alignRate').textContent=alignmentRate(target);
     $('alignCount').textContent=target?'Подходящих сделок '+target.n+
       (target.n?' · достигли цели '+target.hits+' из '+target.n+
         (target.ambiguous?' · спорных '+target.ambiguous:'')+(target.n<30?' · мало данных':''):''):
@@ -1300,6 +1393,7 @@ function createReview(){
       'Выше +0,1 — лонг, ниже −0,1 — шорт, между ними — нейтрально. '+
       (market===eth?'Для ETH используется выбранная группа, для BTC — общий рейтинг.':'Используется выбранная группа рейтинга.')+
       ' Учитывается точное совпадение всех направлений.';
+    showDailyAlignment(daily,target,m.rows[index].entry);
   }
   function showExtras(){
     const m=market.model[tf];

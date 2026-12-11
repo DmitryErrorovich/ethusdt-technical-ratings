@@ -413,6 +413,16 @@ test('timeframe alignment is opt-in, shares archives, follows the entry and leav
   assert.match(nodes.alignRows.innerHTML,/BTC · 1 час/);
   assert.match(nodes.alignCount.textContent,/Подходящих сделок \d+/);
   assert.match(nodes.alignCoverage.textContent,/Полный набор рейтингов у \d+ из \d+/);
+  assert.equal(nodes.dailySymbol.textContent,'ETH · 1 день');
+  assert.match(nodes.dailyClose.textContent,/00:00 UTC/);
+  assert.equal(nodes.dailyTable.hidden,false);
+  assert.match(nodes.dailyRows.innerHTML,/Совпадал со входом/);
+  assert.match(nodes.dailyRows.innerHTML,/Против входа/);
+  assert.equal((nodes.dailyRows.innerHTML.match(/\d+ из \d+/g)||[]).length,3);
+  const matches=Number(nodes.alignCount.textContent.match(/сделок (\d+)/)[1]);
+  const [,known,total]=nodes.dailyCoverage.textContent.match(/для (\d+) из (\d+)/);
+  assert.equal(+total,matches);
+  assert.equal(+known,Array.from(nodes.dailyRows.innerHTML.matchAll(/\d+ из (\d+)/g),x=>+x[1]).reduce((a,b)=>a+b,0));
   assert.equal(archives().length,4);
   assert.equal(nodes.reviewTargetCount.textContent,baseCount);
   const snapshot=nodes.alignRule.textContent;
@@ -430,6 +440,8 @@ test('timeframe alignment is opt-in, shares archives, follows the entry and leav
   select('BTCUSDT');await settled();
   assert.equal((nodes.alignRows.innerHTML.match(/<tr>/g)||[]).length,3);
   assert.doesNotMatch(nodes.alignRows.innerHTML,/ETH/);
+  assert.equal(nodes.dailySymbol.textContent,'BTC · 1 день');
+  assert.match(nodes.dailyClose.textContent,/00:00 UTC/);
   assert.equal(archives().length,6);
   nodes.reviewAlignment.onclick();
   assert.equal(nodes.alignPanel.hidden,true);

@@ -5,6 +5,7 @@
 function createReview(){
   let enabled=false,selection=null,indices=[],index=-1,scope='';
   const sources={},archives={};
+  const dailyCache=new WeakMap();
   const labels=['Все','Совпадает','Нейтрально','Против','С рейтингом'];
   const groupName={All:'Общий рейтинг',MAs:'Средние',Oscillators:'Осцилляторы'};
   const date=t=>new Date(t).toLocaleDateString('ru-RU');
@@ -155,6 +156,41 @@ function createReview(){
       (sameAge.ambiguous?' Верхняя граница включает спорные касания.':'')+
       ' Показана историческая частота.';
   }
+  function dailySources(){
+    const archive=archives[market.symbol+'/4h']?.series;
+    return [archive,market.series['4h']].filter(Boolean).flatMap(source=>{
+      if(!dailyCache.has(source))dailyCache.set(source,ReviewData.dailyRatingSeries(source));
+      return dailyCache.get(source);
+    });
+  }
+  function alignmentRate(target){
+    return target?.n?fmt(target.low,1)+(target.ambiguous?'–'+fmt(target.high,1):'')+'%':'—';
+  }
+  function showDailyAlignment(daily,target,d){
+    const {reading,groups,missing}=daily;
+    $('dailySymbol').textContent=market.symbol.replace('USDT','')+' · 1 день';
+    const label=reading?(reading.direction===1?'▲ Лонг':reading.direction===-1?'▼ Шорт':'● Нейтрально'):'Нет данных';
+    $('dailyReading').className=cls(reading?.direction??0);
+    $('dailyReading').textContent=label+(reading?' · '+signed(reading.value):'');
+    $('dailyClose').textContent=reading?'Закрытие '+new Date(reading.closeTime).toISOString().slice(0,10)+' 00:00 UTC':
+      'Для оценки нужны 200 полных дней до входа.';
+    $('dailyTable').hidden=!groups;
+    if(!groups){
+      $('dailyRows').innerHTML='';
+      $('dailyCoverage').textContent='Разбивка появится, когда известны направления основных интервалов выбранного входа.';
+      return;
+    }
+    const labels={aligned:'Совпадал со входом',neutral:'Нейтрально',opposed:'Против входа'};
+    const current=reading?(reading.direction===0?'neutral':reading.direction===d?'aligned':'opposed'):null;
+    $('dailyRows').innerHTML=Object.entries(groups).map(([key,row])=>
+      '<tr'+(key===current?' class="currentType"':'')+'><th scope="row">'+labels[key]+'</th>'+
+      '<td>'+row.hits+' из '+row.n+(row.ambiguous?' · спорных '+row.ambiguous:'')+'</td>'+
+      '<td>'+alignmentRate(row)+'</td></tr>').join('');
+    $('dailyCoverage').textContent='Дневной рейтинг известен для '+(target.n-missing)+' из '+target.n+
+      ' подходящих сделок.'+(missing?' Без дневного рейтинга — '+missing+'.':'')+
+      (Object.values(groups).some(row=>row.n>0&&row.n<30)?' В группах меньше 30 сделок выборка мала.':'')+
+      (Object.values(groups).some(row=>row.ambiguous)?' Верхняя граница включает спорные касания.':'');
+  }
   function showAlignment(m){
     const step=TR.intervals[tf],time=m.b[index].t;
     const base=archives[market.symbol+'/'+tf],archived=base?.models[market.group];
@@ -180,7 +216,8 @@ function createReview(){
       }
       col.sources=[archive,chart];
     }
-    const {readings,eligible,covered,first,last,target}=ReviewData.alignment(m,index,history,columns,step,targetNow.pct);
+    const {readings,eligible,covered,first,last,target,daily}=ReviewData.alignment(m,index,history,columns,step,targetNow.pct,
+      {sources:dailySources(),group:market.group});
     $('alignRows').innerHTML=columns.map(({pair,frame},j)=>{
       const r=readings[j],d=r?.direction;
       const label=r?(d===1?'▲ Лонг':d===-1?'▼ Шорт':'● Нейтрально'):'Нет данных';
@@ -188,7 +225,7 @@ function createReview(){
         '<td class="'+cls(d??0)+'">'+label+'</td><td>'+(r?signed(r.value):'—')+'</td></tr>';
     }).join('');
     $('alignTitle').textContent='Цель '+String(targetNow.pct).replace('.',',')+'% до выхода';
-    $('alignRate').textContent=target?.n?fmt(target.low,1)+(target.ambiguous?'–'+fmt(target.high,1):'')+'%':'—';
+    $('alignRate').textContent=alignmentRate(target);
     $('alignCount').textContent=target?'Подходящих сделок '+target.n+
       (target.n?' · достигли цели '+target.hits+' из '+target.n+
         (target.ambiguous?' · спорных '+target.ambiguous:'')+(target.n<30?' · мало данных':''):''):
@@ -203,6 +240,7 @@ function createReview(){
       'Выше +0,1 — лонг, ниже −0,1 — шорт, между ними — нейтрально. '+
       (market===eth?'Для ETH используется выбранная группа, для BTC — общий рейтинг.':'Используется выбранная группа рейтинга.')+
       ' Учитывается точное совпадение всех направлений.';
+    showDailyAlignment(daily,target,m.rows[index].entry);
   }
   function showExtras(){
     const m=market.model[tf];

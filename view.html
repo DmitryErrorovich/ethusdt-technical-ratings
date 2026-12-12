@@ -57,10 +57,16 @@ html[data-cloud] .onlyLocal,html:not([data-cloud]) .onlyCloud{display:none}
 .top{padding:15px 19px 8px;gap:8px}
 .tools{gap:6px}.tools button{font-size:13px;line-height:18px;padding:5px 10px}
 .tools{flex-wrap:wrap}
-#trend[aria-pressed=true],#figures[aria-pressed=true],#levels[aria-pressed=true],#types[aria-expanded=true],#review[aria-expanded=true],#reviewPanel button[aria-pressed=true]{background:#292e54;border-color:var(--sel)}
-#comparison,#reviewPanel{margin:4px 19px 13px;padding:13px 16px;border:1px solid var(--line);border-radius:10px;background:#101827}
+#trend[aria-pressed=true],#figures[aria-pressed=true],#levels[aria-pressed=true],#types[aria-expanded=true],#review[aria-expanded=true],#touchToggle[aria-expanded=true],#reviewPanel button[aria-pressed=true]{background:#292e54;border-color:var(--sel)}
+#comparison,#reviewPanel,#touchPanel{margin:4px 19px 13px;padding:13px 16px;border:1px solid var(--line);border-radius:10px;background:#101827}
 #reviewPanel{border-left:3px solid var(--sel);font-size:13px}
 #reviewPanel .tools{margin-left:auto}
+#touchPanel{font-size:13px;border-left:3px solid var(--sel)}
+#touchPanel .targetField{flex-direction:column;align-items:flex-start;gap:3px}
+#touchPanel .targetField input{width:13ch;max-width:100%}
+#touchPanel .targetField select{padding:4px 7px;margin:0}
+#touchPanel .statsTable tbody tr:last-child>*{font-weight:inherit;background:transparent}
+#touchResults{margin-top:8px}
 #reviewPanel button:disabled{cursor:default}
 .reviewGrid{display:grid;grid-template-columns:1fr 1fr;gap:9px 18px;margin-top:9px}
 .reviewGrid small{display:block}
@@ -128,7 +134,7 @@ details{margin-top:16px;line-height:1.65}summary{cursor:pointer;width:fit-conten
 #hover{position:absolute;pointer-events:none;background:#1c293d;box-shadow:0 4px 20px #03071170;border:1px solid #41536c;padding:7px 12px;border-radius:8px;font-size:13px;line-height:1.7}
 @media (max-width:900px){.frame .line:last-child{display:block}.frame small{display:block}.legend{gap:9px}}
 @media (max-width:640px){
- #reviewPanel{margin:2px 6px 9px;padding:9px 7px}
+ #reviewPanel,#touchPanel{margin:2px 6px 9px;padding:9px 7px}
  .reviewGrid{grid-template-columns:1fr}
  #reviewPanel .tools{margin-left:0}
  #reviewPanel .tools button{min-width:34px}
@@ -176,8 +182,22 @@ details{margin-top:16px;line-height:1.65}summary{cursor:pointer;width:fit-conten
 <section class="box">
 <div class="top">
 <div class="legend"><strong id="symbol"></strong><span class="buy">↑ Лонг</span><span class="sell">↓ Шорт</span><span style="color:#83b9ff">▸ Цена входа</span><span class="exit">◆ Выход</span><span style="color:var(--sel)">┄ Стоп</span></div>
-<div class="tools"><button id="trend" aria-pressed="false" aria-controls="chart trendInfo">Тренд</button><button id="levels" aria-pressed="false" aria-controls="chart levelInfo">Уровни</button><button id="figures" aria-pressed="false" aria-controls="chart figureControls figureInfo">Фигуры</button><button id="types" aria-controls="comparison" aria-expanded="false">Типы входов</button><button id="review" aria-controls="reviewPanel" aria-expanded="false">Разбор сигнала</button><div class="tools zoomTools"><button id="less" aria-label="Отдалить">−</button><button id="more" aria-label="Приблизить">＋</button><button id="last">К последней →</button></div></div>
+<div class="tools"><button id="trend" aria-pressed="false" aria-controls="chart trendInfo">Тренд</button><button id="levels" aria-pressed="false" aria-controls="chart levelInfo">Уровни</button><button id="figures" aria-pressed="false" aria-controls="chart figureControls figureInfo">Фигуры</button><button id="types" aria-controls="comparison" aria-expanded="false">Типы входов</button><button id="review" aria-controls="reviewPanel" aria-expanded="false">Разбор сигнала</button><button id="touchToggle" aria-controls="touchPanel" aria-expanded="false">Цель и стоп</button><div class="tools zoomTools"><button id="less" aria-label="Отдалить">−</button><button id="more" aria-label="Приблизить">＋</button><button id="last">К последней →</button></div></div>
 </div>
+<section id="touchPanel" aria-labelledby="touchTitle" hidden>
+  <div class="statsHead"><h2 id="touchTitle">Цель и стоп от текущей цены</h2><small id="touchReference"></small></div>
+  <div class="statsHead" style="margin-top:8px">
+    <label class="targetField">Цель, USDT <input id="touchTarget" type="text" inputmode="decimal" autocomplete="off"></label>
+    <label class="targetField">Стоп, USDT <input id="touchStop" type="text" inputmode="decimal" autocomplete="off"></label>
+    <label class="targetField">Срок <select id="touchHours" autocomplete="off"><option value="6">6 часов</option><option value="12">12 часов</option><option value="24" selected>24 часа</option><option value="48">2 дня</option><option value="72">3 дня</option><option value="168">7 дней</option></select></label>
+  </div>
+  <div id="touchResults" hidden><b id="touchDistance"></b>
+    <table class="statsTable" aria-label="Какой уровень достигнут первым"><thead><tr><th scope="col">Исход</th><th scope="col">Случаев</th><th scope="col">Частота</th></tr></thead>
+      <tbody><tr><th scope="row">Сначала цель</th><td id="touchNtarget"></td><td id="touchPtarget"></td></tr><tr><th scope="row">Сначала стоп</th><td id="touchNstop"></td><td id="touchPstop"></td></tr><tr><th scope="row">Ни один уровень</th><td id="touchNneither"></td><td id="touchPneither"></td></tr><tr><th scope="row">Порядок неизвестен</th><td id="touchNunknown"></td><td id="touchPunknown"></td></tr></tbody>
+    </table>
+  </div>
+  <p id="touchNote" class="statsNote" role="status"></p>
+</section>
 <section id="comparison" aria-labelledby="statsTitle" hidden>
   <div class="statsHead">
     <h2 id="statsTitle">Закрытые сделки</h2><small id="statsPeriod"></small>

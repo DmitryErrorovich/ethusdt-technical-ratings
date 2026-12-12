@@ -57,10 +57,16 @@ html[data-cloud] .onlyLocal,html:not([data-cloud]) .onlyCloud{display:none}
 .top{padding:15px 19px 8px;gap:8px}
 .tools{gap:6px}.tools button{font-size:13px;line-height:18px;padding:5px 10px}
 .tools{flex-wrap:wrap}
-#trend[aria-pressed=true],#figures[aria-pressed=true],#levels[aria-pressed=true],#types[aria-expanded=true],#review[aria-expanded=true],#reviewPanel button[aria-pressed=true]{background:#292e54;border-color:var(--sel)}
-#comparison,#reviewPanel{margin:4px 19px 13px;padding:13px 16px;border:1px solid var(--line);border-radius:10px;background:#101827}
+#trend[aria-pressed=true],#figures[aria-pressed=true],#levels[aria-pressed=true],#types[aria-expanded=true],#review[aria-expanded=true],#touchToggle[aria-expanded=true],#reviewPanel button[aria-pressed=true]{background:#292e54;border-color:var(--sel)}
+#comparison,#reviewPanel,#touchPanel{margin:4px 19px 13px;padding:13px 16px;border:1px solid var(--line);border-radius:10px;background:#101827}
 #reviewPanel{border-left:3px solid var(--sel);font-size:13px}
 #reviewPanel .tools{margin-left:auto}
+#touchPanel{font-size:13px;border-left:3px solid var(--sel)}
+#touchPanel .targetField{flex-direction:column;align-items:flex-start;gap:3px}
+#touchPanel .targetField input{width:13ch;max-width:100%}
+#touchPanel .targetField select{padding:4px 7px;margin:0}
+#touchPanel .statsTable tbody tr:last-child>*{font-weight:inherit;background:transparent}
+#touchResults{margin-top:8px}
 #reviewPanel button:disabled{cursor:default}
 .reviewGrid{display:grid;grid-template-columns:1fr 1fr;gap:9px 18px;margin-top:9px}
 .reviewGrid small{display:block}
@@ -128,7 +134,7 @@ details{margin-top:16px;line-height:1.65}summary{cursor:pointer;width:fit-conten
 #hover{position:absolute;pointer-events:none;background:#1c293d;box-shadow:0 4px 20px #03071170;border:1px solid #41536c;padding:7px 12px;border-radius:8px;font-size:13px;line-height:1.7}
 @media (max-width:900px){.frame .line:last-child{display:block}.frame small{display:block}.legend{gap:9px}}
 @media (max-width:640px){
- #reviewPanel{margin:2px 6px 9px;padding:9px 7px}
+ #reviewPanel,#touchPanel{margin:2px 6px 9px;padding:9px 7px}
  .reviewGrid{grid-template-columns:1fr}
  #reviewPanel .tools{margin-left:0}
  #reviewPanel .tools button{min-width:34px}
@@ -176,8 +182,22 @@ details{margin-top:16px;line-height:1.65}summary{cursor:pointer;width:fit-conten
 <section class="box">
 <div class="top">
 <div class="legend"><strong id="symbol"></strong><span class="buy">↑ Лонг</span><span class="sell">↓ Шорт</span><span style="color:#83b9ff">▸ Цена входа</span><span class="exit">◆ Выход</span><span style="color:var(--sel)">┄ Стоп</span></div>
-<div class="tools"><button id="trend" aria-pressed="false" aria-controls="chart trendInfo">Тренд</button><button id="levels" aria-pressed="false" aria-controls="chart levelInfo">Уровни</button><button id="figures" aria-pressed="false" aria-controls="chart figureControls figureInfo">Фигуры</button><button id="types" aria-controls="comparison" aria-expanded="false">Типы входов</button><button id="review" aria-controls="reviewPanel" aria-expanded="false">Разбор сигнала</button><div class="tools zoomTools"><button id="less" aria-label="Отдалить">−</button><button id="more" aria-label="Приблизить">＋</button><button id="last">К последней →</button></div></div>
+<div class="tools"><button id="trend" aria-pressed="false" aria-controls="chart trendInfo">Тренд</button><button id="levels" aria-pressed="false" aria-controls="chart levelInfo">Уровни</button><button id="figures" aria-pressed="false" aria-controls="chart figureControls figureInfo">Фигуры</button><button id="types" aria-controls="comparison" aria-expanded="false">Типы входов</button><button id="review" aria-controls="reviewPanel" aria-expanded="false">Разбор сигнала</button><button id="touchToggle" aria-controls="touchPanel" aria-expanded="false">Цель и стоп</button><div class="tools zoomTools"><button id="less" aria-label="Отдалить">−</button><button id="more" aria-label="Приблизить">＋</button><button id="last">К последней →</button></div></div>
 </div>
+<section id="touchPanel" aria-labelledby="touchTitle" hidden>
+  <div class="statsHead"><h2 id="touchTitle">Цель и стоп от текущей цены</h2><small id="touchReference"></small></div>
+  <div class="statsHead" style="margin-top:8px">
+    <label class="targetField">Цель, USDT <input id="touchTarget" type="text" inputmode="decimal" autocomplete="off"></label>
+    <label class="targetField">Стоп, USDT <input id="touchStop" type="text" inputmode="decimal" autocomplete="off"></label>
+    <label class="targetField">Срок <select id="touchHours" autocomplete="off"><option value="6">6 часов</option><option value="12">12 часов</option><option value="24" selected>24 часа</option><option value="48">2 дня</option><option value="72">3 дня</option><option value="168">7 дней</option></select></label>
+  </div>
+  <div id="touchResults" hidden><b id="touchDistance"></b>
+    <table class="statsTable" aria-label="Какой уровень достигнут первым"><thead><tr><th scope="col">Исход</th><th scope="col">Случаев</th><th scope="col">Частота</th></tr></thead>
+      <tbody><tr><th scope="row">Сначала цель</th><td id="touchNtarget"></td><td id="touchPtarget"></td></tr><tr><th scope="row">Сначала стоп</th><td id="touchNstop"></td><td id="touchPstop"></td></tr><tr><th scope="row">Ни один уровень</th><td id="touchNneither"></td><td id="touchPneither"></td></tr><tr><th scope="row">Порядок неизвестен</th><td id="touchNunknown"></td><td id="touchPunknown"></td></tr></tbody>
+    </table>
+  </div>
+  <p id="touchNote" class="statsNote" role="status"></p>
+</section>
 <section id="comparison" aria-labelledby="statsTitle" hidden>
   <div class="statsHead">
     <h2 id="statsTitle">Закрытые сделки</h2><small id="statsPeriod"></small>
@@ -1155,7 +1175,7 @@ if(typeof module!=='undefined')module.exports=ReviewData;
 'use strict';
 // Optional chart inspector. The only chart state it writes is the viewport
 // when the user explicitly asks to navigate to a trade.
-function createReview(){
+function createReview(onArchiveReady){
   let enabled=false,selection=null,indices=[],index=-1,scope='';
   const sources={},archives={};
   const dailyCache=new WeakMap();
@@ -1200,6 +1220,7 @@ function createReview(){
     }).finally(()=>{
       cache.loading=false;
       if(enabled)update();
+      onArchiveReady();
     });
     return cache;
   }
@@ -1589,7 +1610,164 @@ function createReview(){
   $('reviewPrev').onclick=()=>select(indices[indices.indexOf(index)-1],true);
   $('reviewNext').onclick=()=>select(indices[indices.indexOf(index)+1],true);
   $('reviewFocus').onclick=()=>select(index,true);
-  return {update,select,get index(){return index},get zones(){return zones}};
+  return {archiveSeries,update,select,get index(){return index},get zones(){return zones}};
+}
+
+// SPDX-License-Identifier: MPL-2.0
+'use strict';
+const TouchStudy=(()=>{
+  const hour=3600000, quarter=hour/4, week=168*hour;
+  function price(raw){
+    const value=String(raw??'').trim();
+    return /^(?:\d+(?:[.,]\d*)?|[.,]\d+)$/.test(value)?Number(value.replace(',','.')):NaN;
+  }
+
+  // The sources contain regular Binance candles. Verify the entire window before
+  // counting even an early hit, so having a shorter future cannot bias the sample.
+  function windowAt(sources,start,step,count){
+    for(const source of sources){
+      if(!source?.b.length)continue;
+      const bars=source.b, i=(start-bars[0].t)/step;
+      if(!Number.isInteger(i)||i<0||i+count>bars.length-Number(!!source.live))continue;
+      if(bars[i].t!==start||bars[i+count-1].t!==start+(count-1)*step)continue;
+      const window=bars.slice(i,i+count);
+      if(window.every((bar,j)=>bar.t===start+j*step))return window;
+    }
+    return null;
+  }
+  function touch(bar,goal,stop,long){
+    const upper=long?goal:stop,lower=long?stop:goal;
+    const up=long?'target':'stop',down=long?'stop':'target';
+    if(bar.o>=upper)return up;
+    if(bar.o<=lower)return down;
+    if(bar.h>=upper)return bar.l<=lower?'unknown':up;
+    return bar.l<=lower?down:'neither';
+  }
+  function firstHit(bars,quarters,goal,stop,long){
+    for(const bar of bars){
+      const outcome=touch(bar,goal,stop,long);
+      if(outcome==='neither')continue;
+      if(outcome!=='unknown')return outcome;
+      const fine=windowAt(quarters,bar.t,quarter,4);
+      if(!fine||fine[0].o!==bar.o||fine[3].c!==bar.c||
+         Math.max(...fine.map(b=>b.h))!==bar.h||Math.min(...fine.map(b=>b.l))!==bar.l)return 'unknown';
+      for(const child of fine){
+        const result=touch(child,goal,stop,long);
+        if(result!=='neither')return result;
+      }
+      return 'unknown';
+    }
+    return 'neither';
+  }
+
+  function compare({quote,at,target,stop,hours,hourly,quarters=[]}){
+    if(![quote,at,target,stop].every(x=>Number.isFinite(x)&&x>0)||
+       !(Math.min(target,stop)<quote&&quote<Math.max(target,stop))||
+       !Number.isInteger(hours)||hours<1||hours>168)return null;
+    const counts={target:0,stop:0,neither:0,unknown:0};
+    const bucket=Math.floor(at/hour)*hour;
+    let n=0,first=null,last=null;
+    for(let w=1;w<=156;w++){
+      const start=bucket-w*week;
+      const bars=windowAt(hourly,start,hour,hours);
+      if(!bars)continue;
+      const open=bars[0].o;
+      // Use the exchange's decimal precision to remove floating point noise at a touch.
+      const level=p=>Number((open*(p/quote)).toFixed(10));
+      counts[firstHit(bars,quarters,level(target),level(stop),target>quote)]++;
+      first=start;
+      if(!n)last=start;
+      n++;
+    }
+    return {counts,n,first,last};
+  }
+  return {price,compare};
+})();
+if(typeof module!=='undefined')module.exports=TouchStudy;
+
+// SPDX-License-Identifier: MPL-2.0
+'use strict';
+function createTouchPanel(archiveSeries){
+  const button=$('touchToggle'),panel=$('touchPanel'),goal=$('touchTarget'),stop=$('touchStop'),term=$('touchHours');
+  const drafts=new Map(),quotes=new Map();
+  let activeSymbol=null,plan=null,open=false;
+  function validQuote(q){
+    return q&&Number.isFinite(q.price)&&q.price>0&&Number.isFinite(q.at)&&
+      Date.now()-q.at<90000&&q.at<=Date.now()+5000;
+  }
+  function currentQuote(){
+    const symbol=market.symbol;
+    const fresh=keys.filter(k=>!market.errors[k]&&!market.series[k]?.cached)
+      .map(k=>market.series[k]).filter(ds=>ds?.b.length)
+      .map(ds=>({at:ds.updated,price:ds.b.at(-1).c})).filter(validQuote)
+      .sort((a,b)=>b.at-a.at)[0];
+    const state=quotes.get(symbol)??{};
+    if(fresh&&(!validQuote(state.quote)||fresh.at>=state.quote.at))return fresh;
+    if(hosted&&!fresh&&!state.pending&&!(Date.now()<state.retry)){
+      quotes.set(symbol,state);
+      state.pending=true;
+      fetch('/api/quote?symbol='+symbol,{signal:AbortSignal.timeout(11000),cache:'no-store'})
+        .then(async r=>{if(!r.ok)throw Error();const q=await r.json();if(!validQuote(q))throw Error();state.quote=q;})
+        .catch(()=>{}).finally(()=>{
+          state.retry=Date.now()+30000;state.pending=false;
+          if(!panel.hidden&&market.symbol===symbol){update();draw()}
+        });
+    }
+    return validQuote(state.quote)?state.quote:fresh;
+  }
+  function update(){
+    if(!open)return;
+    const symbol=market.symbol;
+    if(activeSymbol!==symbol){
+      const draft=drafts.get(symbol);
+      goal.value=draft?.goal??'';stop.value=draft?.stop??'';term.value=draft?.term??'24';
+      activeSymbol=symbol;
+    }
+    const q=currentQuote();
+    plan=null;
+    $('touchResults').hidden=true;
+    $('touchReference').textContent=q?symbol+' · '+fmt(q.price)+' USDT · '+when(q.at):symbol+' · нет свежей цены';
+    const note=$('touchNote');
+    if(!q){note.textContent='Для расчёта нужна свежая спотовая цена Binance.';return}
+    const target=TouchStudy.price(goal.value),risk=TouchStudy.price(stop.value),hours=Number(term.value);
+    if(!goal.value.trim()||!stop.value.trim()){note.textContent='Введи цены цели и стопа в USDT.';return}
+    if(![target,risk].every(x=>Number.isFinite(x)&&x>0)||!(Math.min(target,risk)<q.price&&q.price<Math.max(target,risk))){
+      note.textContent='Цель и стоп должны быть положительными и по разные стороны текущей цены.';return;
+    }
+    plan={target,stop:risk};
+    const hourly=archiveSeries(symbol,'1h');
+    let fine=archiveSeries(symbol,'15m',false);
+    const result=TouchStudy.compare({quote:q.price,at:q.at,target,stop:risk,hours,
+      hourly:[hourly.series,market.series['1h']],quarters:[fine.series,market.series['15m']]});
+    if(!result)return;
+    if(result.counts.unknown&&!hourly.loading&&!fine.series)fine=archiveSeries(symbol,'15m');
+    $('touchDistance').textContent=side(target>q.price?1:-1)+' · цель '+signed((target/q.price-1)*100,2)+
+      '% · стоп '+signed((risk/q.price-1)*100,2)+'%';
+    $('touchResults').hidden=false;
+    for(const [key,n] of Object.entries(result.counts)){
+      $('touchN'+key).textContent=result.n?n+' из '+result.n:'—';
+      $('touchP'+key).textContent=result.n?fmt(100*n/result.n,1)+'%':'—';
+    }
+    const range=result.n?' · '+new Date(result.first).toLocaleDateString('ru-RU')+' – '+new Date(result.last).toLocaleDateString('ru-RU'):'';
+    const hour=new Date(q.at).getUTCHours();
+    note.textContent='Полных периодов '+result.n+range+'. Старт раз в неделю в тот же день недели в '+
+      String(hour).padStart(2,'0')+':00 UTC. '+(hourly.loading||fine.loading?'Загружается архив. ':
+      hourly.error||fine.error?'Часть архива недоступна. ':'')+
+      (result.n>0&&result.n<30?'Мало наблюдений. ':'')+
+      'Обе границы в одном часе уточняются по доступным свечам 15 мин. Если порядок установить нельзя, случай остаётся в общей выборке.';
+  }
+  button.onclick=()=>{
+    open=!open;
+    panel.hidden=!open;button.setAttribute('aria-expanded',String(open));
+    if(open)update();else plan=null;
+    draw();
+  };
+  function edit(){
+    drafts.set(market.symbol,{goal:goal.value,stop:stop.value,term:term.value});
+    update();draw();
+  }
+  goal.oninput=stop.oninput=term.onchange=edit;
+  return {update,get plan(){return plan}};
 }
 
 // SPDX-License-Identifier: MPL-2.0
@@ -1755,6 +1933,7 @@ function syncSelectors(){
 window.addEventListener('pageshow',syncSelectors);
 function status(){
   syncSelectors();
+  touchPanel.update();
   if(market===eth)badge();
   $('refresh').disabled=market.loading;
   const {series,errors,lastUpdate}=market;
@@ -1808,7 +1987,8 @@ $('levels').onclick=()=>{
   $('levels').setAttribute('aria-pressed',String(levelsEnabled));
   draw();
 };
-const review=createReview();
+const review=createReview(()=>touchPanel.update());
+const touchPanel=createTouchPanel(review.archiveSeries);
 const pctText=p=>p==null?'—':signed(p,2)+'%';
 function compareEntries(){
   comparison=null;
@@ -1979,6 +2159,14 @@ function draw(){
   if(showPlan){
     for(const level of [plan.open,plan.target,plan.stop,plan.activation]){
       if(Number.isFinite(level)){min=Math.min(min,level);max=Math.max(max,level)}
+    }
+  }
+  const study=end===last?touchPanel.plan:null;
+  const span=max-min||min*.01;
+  if(study){
+    const floor=min-span,ceil=max+span;
+    for(const level of [study.target,study.stop]){
+      if(level>=floor&&level<=ceil){min=Math.min(min,level);max=Math.max(max,level)}
     }
   }
   const pad=(max-min||min*.01)*.135;
@@ -2200,6 +2388,14 @@ function draw(){
   for(const p of entries){
     marker([[p.tip,p.y],[p.base,p.y-sz*.85],[p.base,p.y+sz*.85]],entryColor);
     if(targets)targets.push({i:p.i,x:p.x,y:p.y});
+  }
+  if(study){
+    for(const [name,level,color] of [['Цель',study.target,buy],['Стоп',study.stop,sell]]){
+      if(level<min||level>max)continue;
+      const yy=y(level),from=Math.max(left,right-150);
+      stroke(from,yy,right,yy,color,[5,3],1.5);
+      text(name+' '+fmt(level),from,Math.max(top+6,yy+(name==='Цель'?-8:8)),color,11,'left',true);
+    }
   }
   geom={left,dx,start,end,count,right,targets};
   const bar=b[i],row=m.rows[i],score=m.scores[i];

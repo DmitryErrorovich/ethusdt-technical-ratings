@@ -2,7 +2,7 @@
 'use strict';
 // Optional chart inspector. The only chart state it writes is the viewport
 // when the user explicitly asks to navigate to a trade.
-function createReview(){
+function createReview(onArchiveReady){
   let enabled=false,selection=null,indices=[],index=-1,scope='';
   const sources={},archives={};
   const dailyCache=new WeakMap();
@@ -47,6 +47,7 @@ function createReview(){
     }).finally(()=>{
       cache.loading=false;
       if(enabled)update();
+      onArchiveReady();
     });
     return cache;
   }
@@ -436,5 +437,5 @@ function createReview(){
   $('reviewPrev').onclick=()=>select(indices[indices.indexOf(index)-1],true);
   $('reviewNext').onclick=()=>select(indices[indices.indexOf(index)+1],true);
   $('reviewFocus').onclick=()=>select(index,true);
-  return {update,select,get index(){return index},get zones(){return zones}};
+  return {archiveSeries,update,select,get index(){return index},get zones(){return zones}};
 }

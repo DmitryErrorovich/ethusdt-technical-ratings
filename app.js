@@ -161,6 +161,7 @@ function syncSelectors(){
 window.addEventListener('pageshow',syncSelectors);
 function status(){
   syncSelectors();
+  touchPanel.update();
   if(market===eth)badge();
   $('refresh').disabled=market.loading;
   const {series,errors,lastUpdate}=market;
@@ -214,7 +215,8 @@ $('levels').onclick=()=>{
   $('levels').setAttribute('aria-pressed',String(levelsEnabled));
   draw();
 };
-const review=createReview();
+const review=createReview(()=>touchPanel.update());
+const touchPanel=createTouchPanel(review.archiveSeries);
 const pctText=p=>p==null?'—':signed(p,2)+'%';
 function compareEntries(){
   comparison=null;
@@ -385,6 +387,14 @@ function draw(){
   if(showPlan){
     for(const level of [plan.open,plan.target,plan.stop,plan.activation]){
       if(Number.isFinite(level)){min=Math.min(min,level);max=Math.max(max,level)}
+    }
+  }
+  const study=end===last?touchPanel.plan:null;
+  const span=max-min||min*.01;
+  if(study){
+    const floor=min-span,ceil=max+span;
+    for(const level of [study.target,study.stop]){
+      if(level>=floor&&level<=ceil){min=Math.min(min,level);max=Math.max(max,level)}
     }
   }
   const pad=(max-min||min*.01)*.135;
@@ -606,6 +616,14 @@ function draw(){
   for(const p of entries){
     marker([[p.tip,p.y],[p.base,p.y-sz*.85],[p.base,p.y+sz*.85]],entryColor);
     if(targets)targets.push({i:p.i,x:p.x,y:p.y});
+  }
+  if(study){
+    for(const [name,level,color] of [['Цель',study.target,buy],['Стоп',study.stop,sell]]){
+      if(level<min||level>max)continue;
+      const yy=y(level),from=Math.max(left,right-150);
+      stroke(from,yy,right,yy,color,[5,3],1.5);
+      text(name+' '+fmt(level),from,Math.max(top+6,yy+(name==='Цель'?-8:8)),color,11,'left',true);
+    }
   }
   geom={left,dx,start,end,count,right,targets};
   const bar=b[i],row=m.rows[i],score=m.scores[i];

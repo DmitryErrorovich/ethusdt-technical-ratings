@@ -67,6 +67,12 @@ html[data-cloud] .onlyLocal,html:not([data-cloud]) .onlyCloud{display:none}
 #touchPanel .targetField select{padding:4px 7px;margin:0}
 #touchPanel .statsTable tbody tr:last-child>*{font-weight:inherit;background:transparent}
 #touchResults{margin-top:8px}
+#signalNowToggle{margin-top:8px;font-size:13px}
+#signalNowToggle[aria-expanded=true]{background:#292e54;border-color:var(--sel)}
+#signalNowPanel{margin-top:8px;padding:10px 12px;border:1px solid var(--line);border-radius:8px}
+#signalNowPanel h3{margin:0;font-size:14px}
+#signalNowPanel .statsTable{white-space:normal}
+#signalNowStats strong{display:block;color:var(--ink);font-weight:550;margin:8px 0 4px}
 #reviewPanel button:disabled{cursor:default}
 .reviewGrid{display:grid;grid-template-columns:1fr 1fr;gap:9px 18px;margin-top:9px}
 .reviewGrid small{display:block}
@@ -197,6 +203,19 @@ details{margin-top:16px;line-height:1.65}summary{cursor:pointer;width:fit-conten
     </table>
   </div>
   <p id="touchNote" class="statsNote" role="status"></p>
+  <button id="signalNowToggle" aria-expanded="false" aria-controls="signalNowPanel">Если войти сейчас</button>
+  <section id="signalNowPanel" aria-labelledby="signalNowTitle" hidden>
+    <div class="statsHead"><h3 id="signalNowTitle">Если войти сейчас</h3><small id="signalNowMarket"></small></div>
+    <p id="signalNowState"></p>
+    <div id="signalNowStats" hidden>
+      <strong id="signalNowCounts"></strong>
+      <table class="statsTable" aria-label="Сравнение входа сразу и после ожидания">
+        <thead><tr><th scope="col">Исход</th><th scope="col">Сразу по сигналу</th><th scope="col">Если войти сейчас</th></tr></thead>
+        <tbody id="signalNowRows"></tbody>
+      </table>
+    </div>
+    <p id="signalNowNote" class="statsNote"></p>
+  </section>
 </section>
 <section id="comparison" aria-labelledby="statsTitle" hidden>
   <div class="statsHead">

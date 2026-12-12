@@ -437,5 +437,5 @@ function createReview(onArchiveReady){
   $('reviewPrev').onclick=()=>select(indices[indices.indexOf(index)-1],true);
   $('reviewNext').onclick=()=>select(indices[indices.indexOf(index)+1],true);
   $('reviewFocus').onclick=()=>select(index,true);
-  return {archiveSeries,update,select,get index(){return index},get zones(){return zones}};
+  return {archiveSeries,getArchive,update,select,get index(){return index},get zones(){return zones}};
 }

@@ -28,13 +28,14 @@ const TouchStudy=(()=>{
     if(bar.h>=upper)return bar.l<=lower?'unknown':up;
     return bar.l<=lower?down:'neither';
   }
-  function firstHit(bars,quarters,goal,stop,long){
+  function firstHit(bars,quarters,goal,stop,long,step=hour){
     for(const bar of bars){
       const outcome=touch(bar,goal,stop,long);
       if(outcome==='neither')continue;
       if(outcome!=='unknown')return outcome;
-      const fine=windowAt(quarters,bar.t,quarter,4);
-      if(!fine||fine[0].o!==bar.o||fine[3].c!==bar.c||
+      if(step===quarter)return 'unknown';
+      const fine=windowAt(quarters,bar.t,quarter,step/quarter);
+      if(!fine||fine[0].o!==bar.o||fine.at(-1).c!==bar.c||
          Math.max(...fine.map(b=>b.h))!==bar.h||Math.min(...fine.map(b=>b.l))!==bar.l)return 'unknown';
       for(const child of fine){
         const result=touch(child,goal,stop,long);
@@ -66,6 +67,6 @@ const TouchStudy=(()=>{
     }
     return {counts,n,first,last};
   }
-  return {price,compare};
+  return {price,compare,firstHit,windowAt};
 })();
 if(typeof module!=='undefined')module.exports=TouchStudy;

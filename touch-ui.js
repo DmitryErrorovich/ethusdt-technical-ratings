@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 'use strict';
-function createTouchPanel(archiveSeries){
+function createTouchPanel(archiveSeries,getArchive){
   const button=$('touchToggle'),panel=$('touchPanel'),goal=$('touchTarget'),stop=$('touchStop'),term=$('touchHours');
   const drafts=new Map(),quotes=new Map();
   let activeSymbol=null,plan=null,open=false;
+  const signalPanel=createSignalNowPanel(archiveSeries,getArchive,update);
   function validQuote(q){
     return q&&Number.isFinite(q.price)&&q.price>0&&Number.isFinite(q.at)&&
       Date.now()-q.at<90000&&q.at<=Date.now()+5000;
@@ -41,8 +42,9 @@ function createTouchPanel(archiveSeries){
     $('touchResults').hidden=true;
     $('touchReference').textContent=q?symbol+' · '+fmt(q.price)+' USDT · '+when(q.at):symbol+' · нет свежей цены';
     const note=$('touchNote');
-    if(!q){note.textContent='Для расчёта нужна свежая спотовая цена Binance.';return}
     const target=TouchStudy.price(goal.value),risk=TouchStudy.price(stop.value),hours=Number(term.value);
+    signalPanel.update(q,target,risk,hours);
+    if(!q){note.textContent='Для расчёта нужна свежая спотовая цена Binance.';return}
     if(!goal.value.trim()||!stop.value.trim()){note.textContent='Введи цены цели и стопа в USDT.';return}
     if(![target,risk].every(x=>Number.isFinite(x)&&x>0)||!(Math.min(target,risk)<q.price&&q.price<Math.max(target,risk))){
       note.textContent='Цель и стоп должны быть положительными и по разные стороны текущей цены.';return;

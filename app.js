@@ -216,7 +216,7 @@ $('levels').onclick=()=>{
   draw();
 };
 const review=createReview(()=>touchPanel.update());
-const touchPanel=createTouchPanel(review.archiveSeries);
+const touchPanel=createTouchPanel(review.archiveSeries,review.getArchive);
 const pctText=p=>p==null?'—':signed(p,2)+'%';
 function compareEntries(){
   comparison=null;

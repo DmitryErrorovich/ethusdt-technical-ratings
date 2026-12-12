@@ -67,6 +67,12 @@ html[data-cloud] .onlyLocal,html:not([data-cloud]) .onlyCloud{display:none}
 #touchPanel .targetField select{padding:4px 7px;margin:0}
 #touchPanel .statsTable tbody tr:last-child>*{font-weight:inherit;background:transparent}
 #touchResults{margin-top:8px}
+#signalNowToggle{margin-top:8px;font-size:13px}
+#signalNowToggle[aria-expanded=true]{background:#292e54;border-color:var(--sel)}
+#signalNowPanel{margin-top:8px;padding:10px 12px;border:1px solid var(--line);border-radius:8px}
+#signalNowPanel h3{margin:0;font-size:14px}
+#signalNowPanel .statsTable{white-space:normal}
+#signalNowStats strong{display:block;color:var(--ink);font-weight:550;margin:8px 0 4px}
 #reviewPanel button:disabled{cursor:default}
 .reviewGrid{display:grid;grid-template-columns:1fr 1fr;gap:9px 18px;margin-top:9px}
 .reviewGrid small{display:block}
@@ -197,6 +203,19 @@ details{margin-top:16px;line-height:1.65}summary{cursor:pointer;width:fit-conten
     </table>
   </div>
   <p id="touchNote" class="statsNote" role="status"></p>
+  <button id="signalNowToggle" aria-expanded="false" aria-controls="signalNowPanel">Если войти сейчас</button>
+  <section id="signalNowPanel" aria-labelledby="signalNowTitle" hidden>
+    <div class="statsHead"><h3 id="signalNowTitle">Если войти сейчас</h3><small id="signalNowMarket"></small></div>
+    <p id="signalNowState"></p>
+    <div id="signalNowStats" hidden>
+      <strong id="signalNowCounts"></strong>
+      <table class="statsTable" aria-label="Сравнение входа сразу и после ожидания">
+        <thead><tr><th scope="col">Исход</th><th scope="col">Сразу по сигналу</th><th scope="col">Если войти сейчас</th></tr></thead>
+        <tbody id="signalNowRows"></tbody>
+      </table>
+    </div>
+    <p id="signalNowNote" class="statsNote"></p>
+  </section>
 </section>
 <section id="comparison" aria-labelledby="statsTitle" hidden>
   <div class="statsHead">
@@ -1610,7 +1629,7 @@ function createReview(onArchiveReady){
   $('reviewPrev').onclick=()=>select(indices[indices.indexOf(index)-1],true);
   $('reviewNext').onclick=()=>select(indices[indices.indexOf(index)+1],true);
   $('reviewFocus').onclick=()=>select(index,true);
-  return {archiveSeries,update,select,get index(){return index},get zones(){return zones}};
+  return {archiveSeries,getArchive,update,select,get index(){return index},get zones(){return zones}};
 }
 
 // SPDX-License-Identifier: MPL-2.0
@@ -1643,13 +1662,14 @@ const TouchStudy=(()=>{
     if(bar.h>=upper)return bar.l<=lower?'unknown':up;
     return bar.l<=lower?down:'neither';
   }
-  function firstHit(bars,quarters,goal,stop,long){
+  function firstHit(bars,quarters,goal,stop,long,step=hour){
     for(const bar of bars){
       const outcome=touch(bar,goal,stop,long);
       if(outcome==='neither')continue;
       if(outcome!=='unknown')return outcome;
-      const fine=windowAt(quarters,bar.t,quarter,4);
-      if(!fine||fine[0].o!==bar.o||fine[3].c!==bar.c||
+      if(step===quarter)return 'unknown';
+      const fine=windowAt(quarters,bar.t,quarter,step/quarter);
+      if(!fine||fine[0].o!==bar.o||fine.at(-1).c!==bar.c||
          Math.max(...fine.map(b=>b.h))!==bar.h||Math.min(...fine.map(b=>b.l))!==bar.l)return 'unknown';
       for(const child of fine){
         const result=touch(child,goal,stop,long);
@@ -1681,16 +1701,214 @@ const TouchStudy=(()=>{
     }
     return {counts,n,first,last};
   }
-  return {price,compare};
+  return {price,compare,firstHit,windowAt};
 })();
 if(typeof module!=='undefined')module.exports=TouchStudy;
 
 // SPDX-License-Identifier: MPL-2.0
 'use strict';
-function createTouchPanel(archiveSeries){
+const SignalNow=((touch,stats)=>{
+  const quarter=900000,hour=4*quarter;
+  const tolerance=.5;
+
+  // Keep the most recent fill for each side, even after a reversal or an exit.
+  // Stop/trailing exits are only timed to a bar. A reversal fills at its open.
+  function snapshot(m,step){
+    const signals=[];
+    for(const d of [1,-1]){
+      const trade=m.pos?.d===d?m.pos:m.trades.findLast(t=>t.d===d);
+      if(!trade)continue;
+      const signal={d,entryAt:m.b[trade.start].t,open:trade.open};
+      if(trade.end!=null){
+        signal.exitAt=m.b[trade.end].t;
+        signal.exitPrice=trade.close;
+        signal.reason=trade.why;
+        signal.provisional=!!m.live&&trade.end===m.b.length-1&&trade.why!=='Разворот';
+        signal.exitUntil=signal.exitAt+(trade.why==='Разворот'?0:step);
+      }
+      signals.push(signal);
+    }
+    return {updated:m.updated,signals:signals.sort((a,b)=>b.entryAt-a.entryAt)};
+  }
+
+  // At the delayed checkpoint we need the position state at that instant,
+  // not its eventual result. Do not infer the time of an intrabar exit.
+  function survival(model,trade,at,step){
+    if(at===model.b[trade.start].t)return 'open';
+    if(at>=model.b.at(-1).t+step||(Number.isFinite(model.updated)&&at>model.updated))return 'uncovered';
+    if(trade.end==null)return 'open';
+    const exit=model.b[trade.end];
+    if(at<exit.t)return 'open';
+    if(at>=exit.t+step||trade.why==='Разворот')return 'closed';
+    const carried=model.rows[trade.end-1]?.stop;
+    if(trade.start<trade.end&&Number.isFinite(carried)&&trade.d*(exit.o-carried)<=1e-8)return 'closed';
+    return at===exit.t?'open':'unknown';
+  }
+
+  function compare({signal,quote,at,target,stop,hours,model,step,sources}){
+    if(!model||!signal||signal.reason||!(signal.entryAt<=at)||
+       ![quote,target,stop,signal.open].every(x=>Number.isFinite(x)&&x>0)||
+       !Number.isInteger(hours)||hours<1||hours>168||
+       !(signal.d*(target-quote)>0&&signal.d*(stop-quote)<0))return null;
+    const age=Math.floor((at-signal.entryAt)/quarter)*quarter,span=hours*hour;
+    const move=100*signal.d*(quote/signal.open-1);
+    const bucket=()=>({target:0,stop:0,neither:0,unknown:0,n:0});
+    const immediate=bucket(),delayed=bucket();
+    let alive=0,uncertain=0,first=null,last=null;
+    const quarters=sources[quarter]||[];
+    function window(start){
+      if(start+span>signal.entryAt)return null;
+      // Prefer hourly bars as in the weekly study. Use the strategy's longer
+      // archive or quarter-hour bars for other alignments and horizons.
+      for(const size of [hour,4*hour,quarter]){
+        if(start%size||span%size)continue;
+        const bars=touch.windowAt(sources[size]||[],start,size,span/size);
+        if(bars)return {bars,size};
+      }
+      return null;
+    }
+    function record(sample,data,open){
+      const level=p=>Number((open*(p/quote)).toFixed(10));
+      sample[touch.firstHit(data.bars,quarters,level(target),level(stop),signal.d>0,data.size)]++;
+      sample.n++;
+    }
+    const trades=model.pos?[...model.trades,model.pos]:model.trades;
+    for(const trade of trades){
+      if(trade.d!==signal.d||trade.start<stats.warmup)continue;
+      const start=model.b[trade.start].t;
+      if(start>=signal.entryAt)continue;
+      const fromEntry=window(start);
+      if(fromEntry){
+        record(immediate,fromEntry,trade.open);
+        first??=start;last=start;
+      }
+      const checkpoint=start+age;
+      if(checkpoint+span>signal.entryAt)continue;
+      const state=survival(model,trade,checkpoint,step);
+      if(state==='closed'||state==='uncovered')continue;
+      const later=age===0?fromEntry:window(checkpoint);
+      if(!later)continue;
+      const anchor=age===0?trade.open:later.bars[0].o;
+      const then=100*signal.d*(anchor/trade.open-1);
+      const similar=Math.abs(then-move)<=tolerance+1e-10;
+      if(state==='unknown'){if(similar)uncertain++;continue}
+      alive++;
+      if(similar)record(delayed,later,anchor);
+    }
+    return {age,move,immediate,delayed,alive,uncertain,tolerance,first,last};
+  }
+  return {snapshot,compare};
+})(typeof module==='undefined'?TouchStudy:require('./touch-data.js'),
+   typeof module==='undefined'?EntryStats:require('./entry-stats.js'));
+if(typeof module!=='undefined')module.exports=SignalNow;
+
+// SPDX-License-Identifier: MPL-2.0
+'use strict';
+function createSignalNowPanel(archiveSeries,getArchive,refresh){
+  const button=$('signalNowToggle'),panel=$('signalNowPanel'),explanation=$('signalNowNote');
+  const remote=new Map(),localStates=new WeakMap();
+  let enabled=false;
+  button.onclick=()=>{
+    enabled=!enabled;
+    button.setAttribute('aria-expanded',String(enabled));panel.hidden=!enabled;
+    if(enabled)refresh();
+  };
+  function signalState(q){
+    const step=TR.intervals[tf], key=[market.symbol,tf,market.group].join('/');
+    const fresh=t=>Number.isFinite(t)&&Date.now()-t<90000&&t<=Date.now()+5000&&
+      (!q||Math.floor(t/step)===Math.floor(q.at/step));
+    const chart=market.model[tf];
+    if(chart&&!chart.cached&&!market.errors[tf]&&fresh(chart.updated)){
+      if(!localStates.has(chart))localStates.set(chart,SignalNow.snapshot(chart,step));
+      return localStates.get(chart);
+    }
+    const cache=remote.get(key)??{};
+    if(hosted&&!cache.loading&&!(Date.now()<cache.retry)){
+      remote.set(key,cache);cache.loading=true;
+      const params=new URLSearchParams({symbol:market.symbol,interval:tf,group:market.group});
+      fetch('/api/signal-state?'+params,{signal:AbortSignal.timeout(30000)})
+        .then(async r=>{if(!r.ok)throw Error();const state=await r.json();
+          if(!Array.isArray(state.signals)||!Number.isFinite(state.updated))throw Error();
+          cache.state=state;
+        }).catch(()=>{}).finally(()=>{
+          cache.loading=false;cache.retry=Date.now()+20000;
+          if(enabled&&key===[market.symbol,tf,market.group].join('/'))refresh();
+        });
+    }
+    return fresh(cache.state?.updated)?cache.state:null;
+  }
+  function update(q,target,stop,hours){
+    if(!enabled)return;
+    $('signalNowStats').hidden=true;
+    const caption=$('signalNowState'),state=signalState(q),step=TR.intervals[tf];
+    const group={All:'все индикаторы',MAs:'скользящие средние',Oscillators:'осцилляторы'}[market.group];
+    $('signalNowMarket').textContent=market.symbol+' · '+frames[tf]+' · '+group;
+    if(!state){
+      caption.textContent='Нет свежего состояния стратегии.';
+      explanation.textContent='Расчёт появится после обновления свечей выбранного интервала.';return;
+    }
+    const direction=q&&[target,stop].every(x=>Number.isFinite(x)&&x>0)&&Math.min(target,stop)<q.price&&q.price<Math.max(target,stop)?
+      Math.sign(target-q.price):0;
+    const signal=direction?state.signals.find(s=>s.d===direction):state.signals[0];
+    if(!signal){
+      caption.textContent=direction?'В загруженной истории нет входа в выбранном направлении.':'В загруженной истории нет входов.';
+      explanation.textContent='';return;
+    }
+    const prefix='Последний '+(signal.d===1?'лонг':'шорт')+' · '+when(signal.entryAt)+' · вход '+fmt(signal.open)+' USDT';
+    if(signal.reason){
+      const time=signal.exitUntil===signal.exitAt?when(signal.exitAt):'свеча '+when(signal.exitAt)+' – '+clock(signal.exitUntil);
+      caption.textContent=prefix+' · '+(signal.provisional?'предварительный выход':'закрыт')+' · '+signal.reason+' · '+time+' · '+fmt(signal.exitPrice)+' USDT';
+      const other=state.signals.find(s=>!s.reason);
+      explanation.textContent=signal.provisional?'Выход по стопу или трейлингу подтвердится после закрытия свечи.':
+        other?'Сейчас стратегия держит '+side(other.d)+' с '+when(other.entryAt)+'.':'Сейчас стратегия вне позиции.';
+      return;
+    }
+    caption.textContent=prefix+' · позиция стратегии открыта.';
+    if(!q||q.at<signal.entryAt){explanation.textContent='Ожидаем свежую цену для этого входа.';return}
+    const elapsed=Math.floor((q.at-signal.entryAt)/60000);
+    const ageText=(elapsed>=60?Math.floor(elapsed/60)+' ч ':'')+elapsed%60+' мин';
+    const move=100*signal.d*(q.price/signal.open-1);
+    caption.textContent+=' Прошло '+ageText+' (полных свечей '+Math.floor((q.at-signal.entryAt)/step)+') · движение по позиции '+signed(move,2)+'%.';
+    if(!direction){explanation.textContent='Введи цель и стоп по разные стороны текущей цены. Направление задаёт цель.';return}
+    const primary=getArchive(),model=primary.models?.[market.group]??market.model[tf];
+    if(!model){explanation.textContent=primary.loading?'Загружается история сигналов.':'Недоступна история для сравнения.';return}
+    const extra=[];
+    const sources={};
+    for(const frame of ['15m','1h','4h']){
+      // Finer price history is useful for checkpoints and short horizons.
+      // Coarser frames cannot extend the primary signal series on the 15m chart.
+      const need=TR.intervals[frame]<step&&!primary.loading&&!extra.some(c=>c.loading);
+      const cache=frame===tf?primary:archiveSeries(market.symbol,frame,need);
+      if(frame!==tf)extra.push(cache);
+      sources[TR.intervals[frame]]=[cache.series,market.series[frame]].filter(Boolean);
+    }
+    const result=SignalNow.compare({signal,quote:q.price,at:q.at,target,stop,hours,model,step,sources});
+    if(!result){explanation.textContent='Для этих уровней расчёт недоступен.';return}
+    $('signalNowStats').hidden=false;
+    const {immediate,delayed,uncertain,alive}=result;
+    const cell=(s,key)=>s.n?s[key]+' из '+s.n+' · '+fmt(100*s[key]/s.n,1)+'%':'—';
+    const labels={target:'Сначала цель',stop:'Сначала стоп',neither:'Ни один уровень',unknown:'Порядок неизвестен'};
+    $('signalNowRows').innerHTML=Object.entries(labels).map(([key,label])=>
+      '<tr><th scope="row">'+label+'</th><td>'+cell(immediate,key)+'</td><td>'+cell(delayed,key)+'</td></tr>').join('');
+    $('signalNowCounts').textContent='Сразу по сигналу — '+immediate.n+'. Открыты через '+result.age/60000+
+      ' мин — '+alive+'. Из них со сходным движением — '+delayed.n+'.'+
+      (delayed.n===0?' Подходящих примеров нет.':delayed.n<30?' Мало похожих примеров.':'')+
+      (uncertain?' Ещё у '+uncertain+' похожих входов момент выхода внутри свечи неизвестен.':'');
+    const loading=primary.loading||extra.some(c=>c.loading);
+    explanation.textContent=(loading?'Загружается расширенная история. ':primary.error||extra.some(c=>c.error)?'Использована доступная история. ':'')+
+      'Возраст округлён вниз до 15 мин. Допуск движения от входа ±0,5 п. п. '+
+      'Обе колонки используют те же процентные расстояния до уровней и полный выбранный срок от своей цены входа. Последующие выходы стратегии не прерывают проверку уровней.';
+  }
+  return {update};
+}
+
+// SPDX-License-Identifier: MPL-2.0
+'use strict';
+function createTouchPanel(archiveSeries,getArchive){
   const button=$('touchToggle'),panel=$('touchPanel'),goal=$('touchTarget'),stop=$('touchStop'),term=$('touchHours');
   const drafts=new Map(),quotes=new Map();
   let activeSymbol=null,plan=null,open=false;
+  const signalPanel=createSignalNowPanel(archiveSeries,getArchive,update);
   function validQuote(q){
     return q&&Number.isFinite(q.price)&&q.price>0&&Number.isFinite(q.at)&&
       Date.now()-q.at<90000&&q.at<=Date.now()+5000;
@@ -1728,8 +1946,9 @@ function createTouchPanel(archiveSeries){
     $('touchResults').hidden=true;
     $('touchReference').textContent=q?symbol+' · '+fmt(q.price)+' USDT · '+when(q.at):symbol+' · нет свежей цены';
     const note=$('touchNote');
-    if(!q){note.textContent='Для расчёта нужна свежая спотовая цена Binance.';return}
     const target=TouchStudy.price(goal.value),risk=TouchStudy.price(stop.value),hours=Number(term.value);
+    signalPanel.update(q,target,risk,hours);
+    if(!q){note.textContent='Для расчёта нужна свежая спотовая цена Binance.';return}
     if(!goal.value.trim()||!stop.value.trim()){note.textContent='Введи цены цели и стопа в USDT.';return}
     if(![target,risk].every(x=>Number.isFinite(x)&&x>0)||!(Math.min(target,risk)<q.price&&q.price<Math.max(target,risk))){
       note.textContent='Цель и стоп должны быть положительными и по разные стороны текущей цены.';return;
@@ -1988,7 +2207,7 @@ $('levels').onclick=()=>{
   draw();
 };
 const review=createReview(()=>touchPanel.update());
-const touchPanel=createTouchPanel(review.archiveSeries);
+const touchPanel=createTouchPanel(review.archiveSeries,review.getArchive);
 const pctText=p=>p==null?'—':signed(p,2)+'%';
 function compareEntries(){
   comparison=null;

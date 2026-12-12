@@ -485,3 +485,35 @@ test('current-price study uses fresh pair quotes, shares archives, and never mod
   nodes.touchToggle.onclick();
   assert.equal(nodes.touchPanel.hidden,true);
 });
+
+test('late-entry inspector follows the selected frame/group and direction without changing weekly statistics or signals',async()=>{
+  const {nodes,requests,run,select}=viewer({hosted:true,trend:true});
+  run('Date.now=()=>'+now);
+  await settled();
+  const original=structuredClone(run('market.model[tf]'));
+  nodes.touchToggle.onclick();
+  const dir=run('market.model[tf].pos?.d || 1');
+  const choose=d=>{
+    nodes.touchTarget.value=d===1?'2030':'1970';
+    nodes.touchStop.value=d===1?'1970':'2030';nodes.touchStop.oninput();
+  };
+  choose(dir);await settled();await settled();
+  const weekly=nodes.touchNtarget.textContent;
+  assert.ok(!requests.some(([ep])=>ep==='signal-state'));
+  nodes.signalNowToggle.onclick();await settled();await settled();
+  assert.match(nodes.signalNowMarket.textContent,/ETHUSDT · 15 мин/);
+  assert.match(nodes.signalNowState.textContent,dir===1?/Последний лонг/:/Последний шорт/);
+  assert.ok(nodes.signalNowStats.hidden===false||/закрыт|предварительный выход/.test(nodes.signalNowState.textContent));
+  if(!nodes.signalNowStats.hidden)assert.match(nodes.signalNowRows.innerHTML,/Сначала цель/);
+  assert.deepEqual(structuredClone(run('market.model[tf]')),original);
+  assert.equal(weekly,nodes.touchNtarget.textContent);
+  choose(-dir);assert.match(nodes.signalNowState.textContent,dir===1?/Последний шорт/:/Последний лонг/);
+  nodes['4h'].onclick();
+  assert.match(nodes.signalNowMarket.textContent,/4 часа/);
+  nodes.group.value='MAs';nodes.group.onchange();assert.match(nodes.signalNowMarket.textContent,/скользящие средние/);
+  select('BTCUSDT');await settled();await settled();
+  assert.match(nodes.signalNowMarket.textContent,/BTCUSDT/);
+  assert.equal(nodes.touchTarget.value,'');assert.equal(nodes.signalNowStats.hidden,true);
+  nodes.signalNowToggle.onclick();assert.equal(nodes.signalNowPanel.hidden,true);
+  nodes.touchToggle.onclick();assert.equal(nodes.touchPanel.hidden,true);
+});

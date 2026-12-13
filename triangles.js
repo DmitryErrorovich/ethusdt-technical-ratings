@@ -14,7 +14,7 @@ const Triangles=(()=>{
   }
   const line=(a,b)=>({...a,slope:(b.price-a.price)/(b.i-a.i)});
   const value=(line,i)=>line.price+line.slope*(i-line.i);
-  function fit(bars,points,confirmed,tick){
+  function convergingAt(bars,points,confirmed,tick,wedge){
     const [a,b,c,d]=points,span=d.i-a.i;
     if(span<9||span>100)return null;
     const upper=a.high?line(a,c):line(b,d),lower=a.high?line(b,d):line(a,c);
@@ -22,13 +22,19 @@ const Triangles=(()=>{
     const initial=width(a.i),remaining=width(confirmed);
     if(initial<=0||remaining<=2*tick||remaining>initial*.8)return null;
     const flat=Math.max(tick,initial*.08)/span;
-    if(upper.slope>flat||lower.slope< -flat)return null;
     const flatTop=Math.abs(upper.slope)<=flat,flatBottom=Math.abs(lower.slope)<=flat;
-    if(flatTop&&flatBottom)return null;
+    let name;
+    if(wedge){
+      // Both boundaries travel in the same direction and converge between the actual touches.
+      if(flatTop||flatBottom||Math.sign(upper.slope)!==Math.sign(lower.slope)||width(d.i)>initial*.70)return null;
+      name=upper.slope>0?'Восходящий клин':'Нисходящий клин';
+    }else{
+      if(upper.slope>flat||lower.slope< -flat||(flatTop&&flatBottom))return null;
+      name=flatTop?'Восходящий':flatBottom?'Нисходящий':'Симметричный';
+    }
     for(let i=a.i;i<=confirmed;i++){
       if(bars[i].c>value(upper,i)+tick/2||bars[i].c<value(lower,i)-tick/2)return null;
     }
-    const name=flatTop?'Восходящий':flatBottom?'Нисходящий':'Симметричный';
     return {name,upper,lower,confirmed,breakIndex:null,direction:0};
   }
   function channelAt(bars,points,confirmed,tick){
@@ -64,7 +70,23 @@ const Triangles=(()=>{
       if(sign*(bars[i].c-value(neck,i))< -tick/2)return null;
     }
     return {name:sign>0?'Голова и плечи':'Перевёрнутая голова и плечи',points:points.slice(),
-      neck,sign,confirmed,expires:confirmed+span,breakIndex:null,direction:0};
+      labels:['ЛП','Г','ПП'],extreme:head.price,neck,sign,confirmed,expires:confirmed+span,breakIndex:null,direction:0};
+  }
+  function doubleAt(bars,points,confirmed,tick){
+    const [first,middle,last]=points,sign=first.high?1:-1;
+    const span=last.i-first.i,left=middle.i-first.i,right=last.i-middle.i;
+    if(span<9||span>100||Math.max(left,right)>3*Math.min(left,right))return null;
+    const depth=Math.min(sign*(first.price-middle.price),sign*(last.price-middle.price));
+    if(depth<Math.max(6*tick,middle.price*.003)||Math.abs(first.price-last.price)>depth*.2)return null;
+    const neck={...middle,slope:0};
+    if(sign*(bars[confirmed].c-middle.price)>= -tick/2){
+      for(let i=last.i;i<confirmed;i++){
+        if(sign*(bars[i].c-middle.price)< -tick/2)return null;
+      }
+    }
+    return {name:first.high?'Двойная вершина':'Двойное дно',points,labels:['1','2'],neck,sign,
+      extreme:first.high?Math.max(first.price,last.price):Math.min(first.price,last.price),
+      confirmed,expires:confirmed+span,breakIndex:null,direction:0};
   }
   function advance(shape,bars,i,tick){
     if(!shape)return null;
@@ -73,7 +95,7 @@ const Triangles=(()=>{
     const close=bars[i].c;
     let direction=0;
     if(shape.neck){
-      if(shape.sign*(close-shape.points[2].price)>tick/2)return null;
+      if(shape.sign*(close-shape.extreme)>tick/2)return null;
       if(shape.sign*(close-value(shape.neck,i))< -tick/2)direction=-shape.sign;
     }else{
       const top=value(shape.upper,i),bottom=value(shape.lower,i);
@@ -86,11 +108,13 @@ const Triangles=(()=>{
   }
   function detect(bars,cutoff,tick){
     const points=[];
-    let triangle=null,channel=null,shoulders=null;
+    let triangle=null,channel=null,shoulders=null,double=null,wedge=null;
     for(let i=2*radius;i<=cutoff;i++){
       triangle=advance(triangle,bars,i,tick);
       channel=advance(channel,bars,i,tick);
       shoulders=advance(shoulders,bars,i,tick);
+      double=advance(double,bars,i,tick);
+      wedge=advance(wedge,bars,i,tick);
       const p=pivot(bars,i-radius);
       if(!p)continue;
       const prev=points.at(-1);
@@ -100,15 +124,18 @@ const Triangles=(()=>{
       }
       points.push(p);
       if(points.length>5)points.shift();
+      if(!double&&points.length>=3)
+        double=advance(doubleAt(bars,points.slice(-3),i,tick),bars,i,tick);
       if(points.length>=4){
         const four=points.slice(-4);
-        triangle??=fit(bars,four,i,tick);
+        triangle??=convergingAt(bars,four,i,tick,false);
         channel??=channelAt(bars,four,i,tick);
+        wedge??=convergingAt(bars,four,i,tick,true);
       }
       if(!shoulders&&points.length===5)
         shoulders=advance(shouldersAt(bars,points,i,tick),bars,i,tick);
     }
-    return {triangle,channel,shoulders};
+    return {triangle,channel,shoulders,double,wedge};
   }
   const at=(bars,cutoff,tick)=>detect(bars,cutoff,tick).triangle;
   return {at,detect,value};

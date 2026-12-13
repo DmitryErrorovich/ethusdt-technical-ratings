@@ -358,9 +358,8 @@ function draw(){
     const asOf=atEntry?'На открытии '+when(b[selected].t):'По закрытым свечам';
     const status=shape?.breakIndex!=null?
       'пробой '+(shape.direction>0?'вверх':'вниз')+' · свеча '+when(b[shape.breakIndex].t):'формируется';
-    const names={triangle:'Треугольник',channel:'Канал',shoulders:'Голова и плечи'};
     const title=shown==='triangle'&&shape?shape.name+' треугольник':shape?.name;
-    const other=available.filter(key=>key!==shown).map(key=>names[key]);
+    const other=available.filter(key=>key!==shown).map(key=>key==='triangle'?'Треугольник':patterns[key].name);
     $('figureInfo').textContent=asOf+' · '+(shape?title+' · '+status:
       kind==='auto'?'Фигуры не обнаружены':'Нет фигуры выбранного типа')+
       (other.length?' · Также доступно: '+other.join(', '):'');
@@ -542,7 +541,7 @@ function draw(){
       shape.points.forEach((point,j)=>{
         const prev=shape.points[j-1];
         if(prev)stroke(x(prev.i),y(prev.price),x(point.i),y(point.price),color,[],1.6);
-        if(j%2===0)text(['ЛП','Г','ПП'][j/2],x(point.i),y(point.price)+(point.high?-9:9),color,10,'center',true);
+        if(j%2===0)text(shape.labels[j/2],x(point.i),y(point.price)+(point.high?-9:9),color,10,'center',true);
       });
     }
     for(const boundary of shape.neck?[shape.neck]:[shape.upper,shape.lower]){

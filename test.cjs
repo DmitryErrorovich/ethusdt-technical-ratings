@@ -91,6 +91,64 @@ test('head and shoulders mirror exactly and require confirmation of the right sh
     a.equal(detect(b,27,.01).shoulders,null);
   }
 });
+test('double tops and bottoms wait for both turns and a close beyond the neckline',()=>{
+  const {detect}=require('./triangles.js');
+  for(const sign of [1,-1]){
+    const b=Array.from({length:34},()=>bar(100,101,99));
+    const outer=sign===1?'h':'l',inner=sign===1?'l':'h';
+    b[4][outer]=100+8*sign;b[9][inner]=100-5*sign;b[14][outer]=100+7*sign;
+    const shapeAt=i=>detect(b,i,.01).double;
+    a.equal(shapeAt(16),null);
+    const formed=shapeAt(17);
+    a.equal(formed.name,sign===1?'Двойная вершина':'Двойное дно');
+    a.equal(formed.neck.price,b[9][inner]);a.equal(formed.neck.slope,0);
+    b[18][inner]=100-7*sign;b[18].c=formed.neck.price;
+    a.equal(shapeAt(18).breakIndex,null);
+    b[19][inner]=b[19].c=100-7*sign;
+    a.equal(shapeAt(27).breakIndex,19);a.equal(shapeAt(27).direction,-sign);
+    a.notEqual(shapeAt(28)?.breakIndex,19);
+    a.deepEqual(shapeAt(17),formed);
+    b[15][inner]=b[15].c=100-7*sign;
+    a.equal(shapeAt(17),null); // Early crossing was reclaimed before the second pivot was known.
+    b[17][inner]=b[17].c=100-7*sign;
+    a.equal(shapeAt(17).breakIndex,17);
+    b[15]=bar(100,101,99);b[17]=bar(100,101,99);
+    b[18][outer]=b[18].c=100+9*sign;
+    a.equal(shapeAt(18),null);
+    b[14][outer]=100+4*sign;
+    a.equal(shapeAt(17),null);
+  }
+});
+test('rising and falling wedges require real convergence and report the observed breakout direction',()=>{
+  const {detect,value}=require('./triangles.js');
+  for(const sign of [1,-1]){
+    const upper=i=>111+i*.2,lower=i=>90+i*.85;
+    const b=Array.from({length:35},(_,i)=>{
+      const mid=(upper(i)+lower(i))/2;
+      let h=[4,14].includes(i)?upper(i):mid+.4,l=[9,19].includes(i)?lower(i):mid-.4;
+      return sign===1?bar(mid,h,l):bar(200-mid,200-l,200-h);
+    });
+    const scan=i=>detect(b,i,.01);
+    a.equal(scan(21).wedge,null);
+    const formed=scan(22).wedge;
+    a.equal(formed.name,sign===1?'Восходящий клин':'Нисходящий клин');
+    a.equal(scan(22).triangle,null);a.equal(scan(22).channel,null);
+    b[23].h=value(formed.upper,23)+2;b[23].l=value(formed.lower,23)-2;
+    a.equal(scan(23).wedge.breakIndex,null);
+    for(const dir of [-1,1]){
+      b[24].c=value(dir>0?formed.upper:formed.lower,24)+dir;
+      b[24].h=Math.max(b[24].h,b[24].c);b[24].l=Math.min(b[24].l,b[24].c);
+      a.equal(scan(24).wedge.direction,dir);a.equal(scan(32).wedge.breakIndex,24);
+      a.notEqual(scan(33).wedge?.breakIndex,24);a.deepEqual(scan(22).wedge,formed);
+    }
+    // A flat or parallel envelope on the same swings is a different pattern.
+    const side=sign===1?'l':'h';
+    b[19][side]=b[9][side];
+    a.equal(scan(22).wedge,null);
+    b[19][side]=b[9][side]+sign*2;
+    a.equal(scan(22).wedge,null);
+  }
+});
 test('levels require repeated pivots and three closed bars of confirmation',()=>{
   const zones=require('./levels.js');
   const b=Array.from({length:22},()=>bar(100,102,98));

@@ -12,7 +12,8 @@ function createReview(onArchiveReady){
   const stamp=t=>date(t)+' '+clock(t);
   const targetInput=$('reviewTargetPct'),targetValues={};
   let targetFrame=null;
-  let zonesEnabled=false,afterEnabled=false,alignmentEnabled=false,zones=null;
+  const tabs=['reviewOverview','reviewAfter','reviewAlignment','reviewDeals'];
+  let activeTab='reviewOverview',zonesEnabled=false,zones=null;
   let targetNow=null,requestedBars=null,afterKey='';
   function parsePercent(raw){
     const text=typeof raw==='string'?raw.trim():'';
@@ -246,6 +247,8 @@ function createReview(onArchiveReady){
   function showExtras(){
     const m=market.model[tf];
     const available=enabled&&index>=0&&targetNow&&m;
+    $('reviewZones').hidden=!enabled||index<0;
+    $('reviewZones').disabled=!available&&!zonesEnabled;
     zones=available&&zonesEnabled?ReviewData.entryZones(m,index,targetNow.price,market.tick):null;
     $('tradeLevels').hidden=!zones;
     if(zones){
@@ -255,10 +258,10 @@ function createReview(onArchiveReady){
       $('zoneActivation').textContent='Активация трейлинга '+fmt(zones.activation);
       $('zoneNote').textContent=zones.stop==null?'Недостаточно свечей для ATR.':'В USDT · фиолетовая линия показывает изменение стопа.';
     }
-    $('afterPanel').hidden=!available||!afterEnabled;
-    if(available&&afterEnabled)showAfter(m);
-    $('alignPanel').hidden=!available||!alignmentEnabled;
-    if(available&&alignmentEnabled)showAlignment(m);
+    $('afterPanel').hidden=!available||activeTab!=='reviewAfter';
+    if(!$('afterPanel').hidden)showAfter(m);
+    $('alignPanel').hidden=!available||activeTab!=='reviewAlignment';
+    if(!$('alignPanel').hidden)showAlignment(m);
   }
   function showTarget({target,d},archive){
     targetNow=target;
@@ -266,7 +269,6 @@ function createReview(onArchiveReady){
     $('reviewTargetResults').hidden=!target;
     targetInput.setAttribute('aria-invalid',String(!target));
     if(!target){
-      $('reviewTargetTitle').textContent='Цель до выхода';
       $('reviewTargetPrice').textContent='';
       const pct=parsePercent(targetInput.value);
       $('reviewTargetError').textContent=!Number.isFinite(pct)?'Введи процент больше нуля, например 1,5.':
@@ -274,14 +276,16 @@ function createReview(onArchiveReady){
       return;
     }
     $('reviewTargetError').textContent='';
-    const {pct,price,n,hits,ambiguous,medianFrom,medianTo}=target;
-    $('reviewTargetTitle').textContent='Цель до выхода · '+(d>0?'+':'−')+String(pct).replace('.',',')+'%';
-    $('reviewTargetPrice').textContent='Для выбранного входа ≈ '+fmt(price)+' USDT';
+    const {price,n,hits,ambiguous,medianFrom,medianTo}=target;
+    $('reviewTargetPrice').textContent='Цена цели ≈ '+fmt(price)+' USDT';
     showRate('reviewTarget',target);
     if(!n)$('reviewTargetCount').textContent='Пока нет завершённых сделок для сравнения';
     $('reviewTargetTime').textContent=hits?duration(medianFrom)+(medianFrom===medianTo?'':' – '+duration(medianTo)):'—';
     $('reviewTargetTimeNote').textContent=hits?'По подтверждённым касаниям, с точностью свечи':'Нет подтверждённых касаний';
     const sideName=d>0?'лонги':'шорты';
+    $('reviewSource').textContent=archive?.models?.[market.group]?'Расширенная история':
+      archive?.loading?'История графика · загружается архив':
+      archive?.error?'История графика · архив недоступен':'История графика';
     $('reviewTargetBasis').textContent=market.symbol+' · '+frames[tf]+' · '+groupName[market.group]+
       ' · все прошлые '+sideName+', закрытые до этого входа.'+
       (ambiguous?' Диапазон учитывает свечи, где порядок касания и выхода неизвестен.':'')+
@@ -323,6 +327,7 @@ function createReview(onArchiveReady){
       targetNow=null;showExtras();
       $('reviewBody').hidden=true;
       $('reviewTitle').textContent=m?'В загруженной истории нет входов':'Ожидаем свечи';
+      for(const field of ['reviewDirection','reviewFrame','reviewMeta'])$(field).textContent='';
       for(const el of ['reviewPrev','reviewFocus','reviewNext'])$(el).disabled=true;
       return;
     }
@@ -352,8 +357,12 @@ function createReview(onArchiveReady){
     if(archiveModel)data.target=ReviewData.targetFromArchive(archiveModel,m.b[index].t,data.d,
       ReviewData.entryPrice(m,index),TR.intervals[tf],parsePercent(targetInput.value));
     const {d,signal,score,type,peer,category,groups}=data;
-    $('reviewTitle').textContent=(fallback?'Показан последний вход · ':'')+
-      side(d)+' · '+EntryStats.names[type]+' · '+stamp(m.b[index].t)+' · '+fmt(m.b[index].o)+' USDT';
+    $('reviewDirection').textContent=side(d);
+    $('reviewDirection').className=cls(d);
+    $('reviewTitle').textContent=market.symbol.replace('USDT','/USDT');
+    $('reviewFrame').textContent=frames[tf];
+    $('reviewMeta').textContent=(fallback?'Показан последний вход · ':'')+stamp(m.b[index].t)+' · '+
+      fmt(m.b[index].o)+' USDT · '+EntryStats.names[type];
     $('reviewRule').className=cls(d);
     $('reviewRule').textContent=groupName[market.group]+' '+signed(signal)+(d>0?' > +0,5':' < −0,5');
     const both=market.group==='All'&&Number.isFinite(score.MAs)&&Number.isFinite(score.Oscillators);
@@ -403,17 +412,28 @@ function createReview(onArchiveReady){
     if(zones&&geom&&(index<geom.start||index>geom.end))select(index,true);
     else draw();
   };
-  $('reviewAfter').onclick=()=>{
-    afterEnabled=!afterEnabled;
-    $('reviewAfter').setAttribute('aria-pressed',String(afterEnabled));
-    requestedBars=null;
+  function activateTab(id){
+    if(id===activeTab)return;
+    activeTab=id;
+    for(const tab of tabs){
+      const button=$(tab),selected=tab===id;
+      button.setAttribute('aria-selected',String(selected));
+      button.tabIndex=selected?0:-1;
+      $(button.getAttribute('aria-controls')).hidden=!selected;
+    }
+    $('reviewTargetControls').hidden=id==='reviewDeals';
     showExtras();
-  };
-  $('reviewAlignment').onclick=()=>{
-    alignmentEnabled=!alignmentEnabled;
-    $('reviewAlignment').setAttribute('aria-pressed',String(alignmentEnabled));
-    showExtras();
-  };
+  }
+  for(const [i,tab] of tabs.entries()){
+    $(tab).onclick=()=>activateTab(tab);
+    $(tab).onkeydown=e=>{
+      const next={ArrowLeft:(i+tabs.length-1)%tabs.length,ArrowRight:(i+1)%tabs.length,
+        Home:0,End:tabs.length-1}[e.key];
+      if(next==null||e.altKey||e.ctrlKey||e.metaKey)return;
+      e.preventDefault();
+      activateTab(tabs[next]);$(tabs[next]).focus();
+    };
+  }
   $('afterSlider').oninput=()=>{
     requestedBars=Number($('afterSlider').value);
     showAfter(market.model[tf]);

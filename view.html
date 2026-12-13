@@ -59,8 +59,27 @@ html[data-cloud] .onlyLocal,html:not([data-cloud]) .onlyCloud{display:none}
 .tools{flex-wrap:wrap}
 #trend[aria-pressed=true],#figures[aria-pressed=true],#levels[aria-pressed=true],#types[aria-expanded=true],#review[aria-expanded=true],#touchToggle[aria-expanded=true],#reviewPanel button[aria-pressed=true]{background:#292e54;border-color:var(--sel)}
 #comparison,#reviewPanel,#touchPanel{margin:4px 19px 13px;padding:13px 16px;border:1px solid var(--line);border-radius:10px;background:#101827}
-#reviewPanel{border-left:3px solid var(--sel);font-size:13px}
-#reviewPanel .tools{margin-left:auto}
+#reviewPanel{width:min(900px,calc(100% - 38px));margin-inline:auto;border-left:3px solid var(--sel);font-size:13px;padding:15px 20px}
+.reviewEyebrow{font-size:12px;color:var(--dim);margin-bottom:3px}
+.reviewHeader,.reviewTargetLine{display:flex;align-items:center;justify-content:space-between;gap:7px 16px;flex-wrap:wrap}
+.reviewHeader h2{margin:0;font-size:clamp(19px,2.4vw,25px);line-height:1.28;letter-spacing:-.4px}
+.reviewHeader h2 small{font-weight:500;letter-spacing:0;white-space:nowrap}
+#reviewMeta{display:block;margin-top:3px}
+.reviewActions{column-gap:12px}
+.reviewArrows{flex-wrap:nowrap;gap:3px}
+.reviewTabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-bottom:1px solid var(--line);margin:10px 0 12px}
+.reviewTabs button{border:0;border-bottom:2px solid transparent;border-radius:0;background:transparent;padding:9px 16px;font-size:13px;color:var(--dim);font-weight:550}
+.reviewTabs button[aria-selected=true]{border-bottom-color:var(--sel);color:var(--sel)}
+.reviewTabs button:hover{color:var(--ink)}
+.reviewTargetLine .targetField{color:var(--ink);gap:10px}
+.reviewPct{display:inline-flex;align-items:center;gap:3px;padding-right:7px;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--dim)}
+#reviewTargetPct{width:7ch;text-align:right;border:0;background:transparent}
+.reviewPct:focus-within{outline:2px solid var(--sel);outline-offset:1px}
+#reviewTargetPct:focus-visible{outline:none}
+.reviewPct:has(input[aria-invalid=true]){border-color:var(--exit)}
+#reviewTargetError:not(:empty){display:block;margin-top:4px}
+#reviewPanel [role=tabpanel]{margin-top:10px}
+#reviewPanel h3{margin:0;font-size:14px}
 #touchPanel{font-size:13px;border-left:3px solid var(--sel)}
 #touchPanel .targetField{flex-direction:column;align-items:flex-start;gap:3px}
 #touchPanel .targetField input{width:13ch;max-width:100%}
@@ -76,16 +95,15 @@ html[data-cloud] .onlyLocal,html:not([data-cloud]) .onlyCloud{display:none}
 #reviewPanel button:disabled{cursor:default}
 .reviewGrid{display:grid;grid-template-columns:1fr 1fr;gap:9px 18px;margin-top:9px}
 .reviewGrid small{display:block}
-.reviewTarget{margin-top:12px;padding:10px 0;border-block:1px solid var(--line)}
-.reviewTarget h3{margin:0;font-size:13px;font-weight:650}
 #trendReading{display:block;color:#f4cf67;font-weight:600}
-.reviewTarget .reviewGrid{margin-top:6px}
-.reviewTarget .targetValue{font-size:17px;font-variant-numeric:tabular-nums}
-#tradeLevels,#afterPanel,#alignPanel{margin-top:10px;padding:10px 12px;background:var(--card);border-radius:8px}
+#reviewPanel .targetValue{display:block;font-size:18px;font-weight:600;line-height:1.3}
+.reviewHero{align-items:center;background:var(--card);border-radius:8px;padding:12px 16px}
+#reviewPanel #reviewTargetRate{font-size:clamp(24px,3vw,32px);letter-spacing:-.03em}
+#reviewSource{display:block;margin-top:5px}
+#tradeLevels{margin-top:10px;padding:8px 12px;background:var(--card);border-radius:8px}
 #alignPanel .reviewGrid{align-items:start}
 #alignPanel .statsTable{white-space:normal}
 #alignPanel .statsTable tbody tr:last-child>*{font-weight:inherit}
-#dailyContext{border-top:1px solid var(--line);margin-top:10px;padding-top:10px}
 #dailyTable tbody tr.currentType>*{background:#252c48}
 #tradeLevels{gap:4px 18px}
 #tradeLevels span{white-space:nowrap}
@@ -97,8 +115,8 @@ html[data-cloud] .onlyLocal,html:not([data-cloud]) .onlyCloud{display:none}
 .targetField input{width:7.5ch;padding:4px 7px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);font:inherit}
 .targetField input:focus-visible{outline:2px solid var(--sel);outline-offset:2px}
 .targetField input[aria-invalid=true]{border-color:var(--exit)}
-#reviewPanel details{margin-top:7px}
-#reviewPanel summary{color:var(--sel)}
+#reviewPanel details{border-top:1px solid var(--line);margin-top:8px;padding-top:6px}
+#reviewPanel summary{color:var(--sel);padding:3px 0}
 #reviewPanel .currentType{background:#252c48}
 #reviewPanel .currentType th{font-weight:650;color:#dad6ff}
 #reviewHistory .statsHead{margin:6px 0}
@@ -142,7 +160,11 @@ details{margin-top:16px;line-height:1.65}summary{cursor:pointer;width:fit-conten
 @media (max-width:640px){
  #reviewPanel,#touchPanel{margin:2px 6px 9px;padding:9px 7px}
  .reviewGrid{grid-template-columns:1fr}
- #reviewPanel .tools{margin-left:0}
+ #reviewPanel{width:auto;padding:10px}
+ .reviewTabs button{font-size:12px;padding:8px 1px;line-height:1.25}
+ .reviewHero{gap:9px;padding:11px 13px}
+ .reviewHero>div{min-width:0}
+ #reviewHistory .statsTable{white-space:normal}
  #reviewPanel .tools button{min-width:34px}
  .tools .zoomTools{margin-left:auto}
  #comparison{margin:2px 6px 9px;padding:9px 5px}
@@ -157,6 +179,14 @@ details{margin-top:16px;line-height:1.65}summary{cursor:pointer;width:fit-conten
  .actions{width:100%;justify-content:space-between}header{gap:6px;margin-bottom:12px}
  .top,.foot,.info{padding-left:11px;padding-right:11px}.legend strong{width:100%}.info{gap:3px 8px}
  .group>span,.sub,.desktop{display:none}.meter{margin:9px 0}.caption{line-height:1.6}
+}
+@media(pointer:coarse){
+ #reviewPanel button,#reviewPanel select,#reviewPanel summary{min-height:44px}
+ #reviewTargetPct{font-size:16px;min-height:40px}
+ #afterSlider{min-height:36px}
+}
+@media(max-width:380px){
+ .reviewTabs{grid-template-columns:1fr 1.25fr 1.55fr 1fr}
 }
 </style>
 </head>
@@ -239,82 +269,103 @@ details{margin-top:16px;line-height:1.65}summary{cursor:pointer;width:fit-conten
   </details>
 </section>
 <section id="reviewPanel" aria-label="Разбор сигнала" hidden>
-  <div class="statsHead">
-    <h2 id="reviewTitle"></h2>
-    <div class="tools">
-      <button id="reviewPrev" aria-label="Предыдущий вход">←</button>
-      <button id="reviewFocus">К входу</button>
-      <button id="reviewNext" aria-label="Следующий вход">→</button>
+  <div class="reviewEyebrow">Разбор сигнала</div>
+  <div class="reviewHeader">
+    <div>
+      <h2><span id="reviewDirection"></span> <span id="reviewTitle"></span> <small id="reviewFrame"></small></h2>
+      <small id="reviewMeta"></small>
+    </div>
+    <div class="tools reviewActions">
+      <button id="reviewZones" aria-pressed="false" aria-controls="tradeLevels chart" hidden>Зоны сделки</button>
+      <div class="tools reviewArrows" role="group" aria-label="Навигация по входам">
+        <button id="reviewPrev" aria-label="Предыдущий вход">←</button>
+        <button id="reviewFocus" aria-controls="chart">К входу</button>
+        <button id="reviewNext" aria-label="Следующий вход">→</button>
+      </div>
     </div>
   </div>
   <div id="reviewBody">
-    <div class="reviewGrid">
-      <div><b id="reviewRule"></b><small id="reviewScores"></small><small id="reviewReason"></small></div>
-      <div><b id="reviewPeer"></b><small id="reviewTime"></small><small id="reviewSample"></small></div>
+    <div class="statsHead" id="tradeLevels" hidden>
+      <b>На момент входа</b>
+      <span id="zoneEntry"></span><span id="zoneTarget" class="buy"></span>
+      <span id="zoneStop" class="sell"></span><span id="zoneActivation" class="exit"></span>
+      <small id="zoneNote"></small>
     </div>
-    <section class="reviewTarget" aria-labelledby="reviewTargetTitle">
-      <div class="statsHead">
-        <h3 id="reviewTargetTitle"></h3>
-        <label class="targetField">Цель, % <input id="reviewTargetPct" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" aria-describedby="reviewTargetError"></label>
+    <div class="reviewTabs" role="tablist" aria-label="Разделы разбора сигнала">
+      <button id="reviewOverview" role="tab" aria-selected="true" aria-controls="overviewPane">Обзор</button>
+      <button id="reviewAfter" role="tab" aria-selected="false" aria-controls="afterPane" tabindex="-1">После входа</button>
+      <button id="reviewAlignment" role="tab" aria-selected="false" aria-controls="alignmentPane" tabindex="-1">Таймфреймы</button>
+      <button id="reviewDeals" role="tab" aria-selected="false" aria-controls="reviewHistory" tabindex="-1">Сделки</button>
+    </div>
+    <div id="reviewTargetControls">
+      <div class="reviewTargetLine">
+        <label class="targetField"><b>Цель до выхода</b>
+          <span class="reviewPct"><input id="reviewTargetPct" aria-label="Цель до выхода в процентах" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" aria-describedby="reviewTargetError"> %</span>
+        </label>
         <small id="reviewTargetPrice"></small>
-        <div class="tools">
-          <button id="reviewZones" aria-pressed="false" aria-controls="tradeLevels chart">Зоны сделки</button>
-          <button id="reviewAfter" aria-pressed="false" aria-controls="afterPanel">После входа</button>
-          <button id="reviewAlignment" aria-pressed="false" aria-controls="alignPanel">Согласованность таймфреймов</button>
-        </div>
       </div>
       <small id="reviewTargetError" class="exit" role="status"></small>
+    </div>
+    <section id="overviewPane" role="tabpanel" aria-labelledby="reviewOverview" tabindex="0">
       <div id="reviewTargetResults">
-        <div class="reviewGrid">
+        <div class="reviewGrid reviewHero">
           <div><small>Достигали цели до выхода</small><b class="targetValue" id="reviewTargetRate"></b><small id="reviewTargetCount"></small></div>
           <div><small>Медиана времени до первого касания</small><b class="targetValue" id="reviewTargetTime"></b><small id="reviewTargetTimeNote"></small></div>
         </div>
-        <div class="statsNote" id="reviewTargetBasis"></div>
-        <section id="alignPanel" aria-label="Согласованность таймфреймов" hidden>
-          <h3>Согласованность таймфреймов</h3>
-          <div class="reviewGrid">
-            <table class="statsTable" aria-label="Направления на момент входа">
-              <thead><tr><th scope="col">Интервал</th><th scope="col">Направление</th><th scope="col">Рейтинг</th></tr></thead>
-              <tbody id="alignRows"></tbody>
-            </table>
-            <div><small id="alignTitle"></small><b class="targetValue" id="alignRate"></b><small id="alignCount"></small>
-              <p class="statsNote" id="alignCoverage"></p></div>
-          </div>
-          <p class="statsNote" id="alignRule"></p>
-          <section id="dailyContext" aria-label="Дневной контекст выбранной монеты">
-            <div class="statsHead"><h3 id="dailySymbol"></h3><b id="dailyReading"></b><small id="dailyClose"></small></div>
-            <p>Те же подходящие сделки по дневному рейтингу на момент каждого входа.</p>
-            <table class="statsTable" id="dailyTable" aria-label="Достижение выбранной цели по дневному рейтингу">
-              <thead><tr><th scope="col">Дневной рейтинг</th><th scope="col">Достигли цели</th><th scope="col">Частота</th></tr></thead>
-              <tbody id="dailyRows"></tbody>
-            </table>
-            <p class="statsNote" id="dailyCoverage"></p>
-          </section>
-        </section>
-        <section id="afterPanel" aria-label="Достижение цели после входа" hidden>
-          <div class="statsHead">
-            <b id="afterAge"></b>
-            <input id="afterSlider" type="range" min="1" step="1" aria-label="Сколько свечей прошло с момента входа" autocomplete="off">
-            <button id="afterReset">К последнему моменту</button>
-          </div>
-          <div id="afterState" class="statsNote"></div>
-          <div id="afterSample" hidden>
-            <div class="reviewGrid">
-              <div><small>Достигли цели позже · похожее движение</small><b class="targetValue" id="afterSimilarRate"></b><small id="afterSimilarCount"></small></div>
-              <div><small>Достигли цели позже · все на этом сроке</small><b class="targetValue" id="afterAllRate"></b><small id="afterAllCount"></small></div>
-            </div>
-            <div class="statsNote" id="afterBasis"></div>
-          </div>
-        </section>
-        <div class="statsHead" id="tradeLevels" hidden>
-          <b>На момент входа</b>
-          <span id="zoneEntry"></span><span id="zoneTarget" class="buy"></span>
-          <span id="zoneStop" class="sell"></span><span id="zoneActivation" class="exit"></span>
-          <small id="zoneNote"></small>
-        </div>
+        <small id="reviewSource"></small>
+        <details><summary>Какие сделки вошли в расчёт</summary><div class="statsNote" id="reviewTargetBasis"></div></details>
       </div>
+      <details><summary>Почему появился сигнал</summary>
+        <div class="reviewGrid">
+          <div><b id="reviewRule"></b><small id="reviewScores"></small><small id="reviewReason"></small></div>
+          <div><b id="reviewPeer"></b><small id="reviewTime"></small><small id="reviewSample"></small></div>
+        </div>
+        <p>Нажми на стрелку входа на графике или выбери вход кнопками ← →.</p>
+      </details>
     </section>
-    <details id="reviewHistory"><summary>Сравнить прошлые сделки</summary>
+    <section id="afterPane" role="tabpanel" aria-labelledby="reviewAfter" tabindex="0" hidden>
+      <section id="afterPanel" aria-label="Достижение цели после входа" hidden>
+        <div class="statsHead">
+          <b id="afterAge"></b>
+          <input id="afterSlider" type="range" min="1" step="1" aria-label="Сколько свечей прошло с момента входа" autocomplete="off">
+          <button id="afterReset">К последнему моменту</button>
+        </div>
+        <div id="afterState" class="statsNote"></div>
+        <div id="afterSample" hidden>
+          <div class="reviewGrid">
+            <div><small>Достигли цели позже · похожее движение</small><b class="targetValue" id="afterSimilarRate"></b><small id="afterSimilarCount"></small></div>
+            <div><small>Достигли цели позже · все на этом сроке</small><b class="targetValue" id="afterAllRate"></b><small id="afterAllCount"></small></div>
+          </div>
+          <div class="statsNote" id="afterBasis"></div>
+        </div>
+      </section>
+    </section>
+    <section id="alignmentPane" role="tabpanel" aria-labelledby="reviewAlignment" tabindex="0" hidden>
+      <section id="alignPanel" aria-label="Согласованность таймфреймов" hidden>
+        <h3>Направления на момент входа</h3>
+        <div class="reviewGrid">
+          <table class="statsTable" aria-label="Направления на момент входа">
+            <thead><tr><th scope="col">Интервал</th><th scope="col">Направление</th><th scope="col">Рейтинг</th></tr></thead>
+            <tbody id="alignRows"></tbody>
+          </table>
+          <div><small id="alignTitle"></small><b class="targetValue" id="alignRate"></b><small id="alignCount"></small>
+            <p class="statsNote" id="alignCoverage"></p></div>
+        </div>
+        <details><summary>Как сравниваются таймфреймы</summary><p class="statsNote" id="alignRule"></p></details>
+        <details id="dailyContext">
+          <summary><span id="dailySymbol"></span> · <b id="dailyReading"></b></summary>
+          <small id="dailyClose"></small>
+          <p>Те же подходящие сделки по дневному рейтингу на момент каждого входа.</p>
+          <table class="statsTable" id="dailyTable" aria-label="Достижение выбранной цели по дневному рейтингу">
+            <thead><tr><th scope="col">Дневной рейтинг</th><th scope="col">Достигли цели</th><th scope="col">Частота</th></tr></thead>
+            <tbody id="dailyRows"></tbody>
+          </table>
+          <p class="statsNote" id="dailyCoverage"></p>
+        </details>
+      </section>
+    </section>
+    <section id="reviewHistory" role="tabpanel" aria-labelledby="reviewDeals" tabindex="0" hidden>
+      <h3>Результаты прошлых сделок</h3>
       <div class="statsHead">
         <b id="reviewSide"></b><small id="reviewDates"></small>
         <select id="reviewPeriod" aria-label="Период сравнения" autocomplete="off">
@@ -326,11 +377,12 @@ details{margin-top:16px;line-height:1.65}summary{cursor:pointer;width:fit-conten
         <tbody id="reviewRows"></tbody>
       </table></div>
       <div id="reviewCoverage" class="statsNote"></div>
-      <p class="ethOnly">У BTC берётся общий рейтинг последней закрытой свечи. Выше +0,1 — покупка, ниже −0,1 — продажа, иначе нейтрально. Сравниваем его с направлением входа ETH независимо от типа входа. На 15 мин и 1 ч используем BTC за 1 ч, на 4 ч — за 4 ч. Это не влияет на сигналы.</p>
-      <p>Сравнение охватывает ту же пару, интервал, группу индикаторов и направление. Включены сделки, закрытые на свечах до выбранного входа. Первые 200 свечей отведены на расчёт индикаторов. Половины делятся по числу сделок, от ранних к поздним.</p>
-      <p>* Меньше 30 сделок. Результаты симуляции рассчитаны без комиссий и проскальзывания. Историческая доля прибыльных сделок не предсказывает исход следующей.</p>
-    </details>
-    <div class="statsNote">Нажми на стрелку входа на графике или выбери вход кнопками ← →.</div>
+      <details><summary>Как читать результаты</summary>
+        <p class="ethOnly">У BTC берётся общий рейтинг последней закрытой свечи. Выше +0,1 — покупка, ниже −0,1 — продажа, иначе нейтрально. Сравниваем его с направлением входа ETH независимо от типа входа. На 15 мин и 1 ч используем BTC за 1 ч, на 4 ч — за 4 ч. Это не влияет на сигналы.</p>
+        <p>Сравнение охватывает ту же пару, интервал, группу индикаторов и направление. Включены сделки, закрытые на свечах до выбранного входа. Первые 200 свечей отведены на расчёт индикаторов. Половины делятся по числу сделок, от ранних к поздним.</p>
+        <p>* Меньше 30 сделок. Результаты симуляции рассчитаны без комиссий и проскальзывания. Историческая доля прибыльных сделок не предсказывает исход следующей.</p>
+      </details>
+    </section>
   </div>
 </section>
 <div id="signalBox" hidden>

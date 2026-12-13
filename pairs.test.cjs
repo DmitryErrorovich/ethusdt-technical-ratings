@@ -10,12 +10,16 @@ const now=1740000000000, settled=()=>new Promise(setImmediate);
 function viewer({trend=false,local=false,hosted=false,waitForBTC=Promise.resolve(),waitForHistory=Promise.resolve(),cache={}}={}){
   const nodes={},events={},requests=[];
   const element=()=>({
-    clientWidth:360,clientHeight:400,style:{},setAttribute(){},setPointerCapture(){},
+    clientWidth:360,clientHeight:400,style:{},attrs:{},setAttribute(k,v){this.attrs[k]=v},getAttribute(k){return this.attrs[k]},setPointerCapture(){},
     addEventListener(k,f){events[k]=f},append(x){nodes[x.id]=x},
     getContext:()=>new Proxy({}, {get:(target,key)=>target[key]??(()=>{})})
   });
   const html=fs.readFileSync(__dirname+'/ETHUSDT.html','utf8');
-  for(const [,id] of html.matchAll(/ id="([^"]+)"/g))nodes[id]=element();
+  for(const [tag,id] of html.matchAll(/<[^<>]*? id="([^"]+)"[^<>]*>/g)){
+    const node=nodes[id]=element();
+    for(const [,key,value] of tag.matchAll(/ (aria-[\w-]+)="([^"]*)"/g))node.setAttribute(key,value);
+    node.hidden=/\shidden(?:\s|>)/.test(tag);
+  }
   const location={origin:local?'http://127.0.0.1:8765':'null'};
   const context=vm.createContext({
     document:{...element(),documentElement:{dataset:hosted?{cloud:'All'}:{}},createElement:element,getElementById:id=>nodes[id]},
@@ -303,7 +307,7 @@ test('opt-in inspector preserves every fill and stop for both markets across int
         if(original.rows.some(row=>row.entry)){
           assert.equal(nodes.reviewBody.hidden,false);
           assert.match(nodes.reviewRule.textContent,/[<>]/);
-          assert.ok(nodes.reviewTargetTitle.textContent.endsWith(({ '15m':5,'1h':15,'4h':25 })[tf]+'%'));
+          assert.equal(nodes.reviewTargetPct.value,String(({ '15m':5,'1h':15,'4h':25 })[tf]));
           assert.ok(nodes.reviewTargetBasis.textContent.includes(symbol));
           assert.ok(nodes.reviewTargetPrice.textContent.includes('USDT'));
           nodes.reviewPrev.onclick();
@@ -366,7 +370,7 @@ test('editing a target recalculates in place and remembers each timeframe across
   const selected=run('review.index'),history=nodes.reviewRows.innerHTML,requestCount=requests.length;
   assert.equal(input.value,'5');
   set('0,75');
-  assert.match(nodes.reviewTargetTitle.textContent,/0,75%$/);
+  assert.equal(input.value,'0,75');
   const sameEntry=require('./review-data.js').targetForEntry(model,selected,intervals['15m'],.75);
   assert.ok(nodes.reviewTargetPrice.textContent.includes(sameEntry.price.toLocaleString('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2})));
   assert.ok(nodes.reviewTargetCount.textContent.includes(sameEntry.hits+' из '+sameEntry.n));
@@ -383,7 +387,9 @@ test('editing a target recalculates in place and remembers each timeframe across
   assert.equal(nodes.reviewRows.innerHTML,history);
   assert.deepEqual(structuredClone(run('market.model[tf]')),model);
   nodes['1h'].onclick();assert.equal(input.value,'15');
-  set('2.25');assert.match(nodes.reviewTargetTitle.textContent,/2,25%$/);
+  set('2.25');
+  const hourlyTarget=run('ReviewData.targetForEntry(market.model[tf],review.index,TR.intervals[tf],2.25)');
+  assert.ok(nodes.reviewTargetCount.textContent.includes(hourlyTarget.hits+' из '+hourlyTarget.n));
   nodes['4h'].onclick();assert.equal(input.value,'25');
   nodes['15m'].onclick();assert.equal(input.value,'0,75');
   select('BTCUSDT');await settled();
@@ -443,8 +449,42 @@ test('timeframe alignment is opt-in, shares archives, follows the entry and leav
   assert.equal(nodes.dailySymbol.textContent,'BTC · 1 день');
   assert.match(nodes.dailyClose.textContent,/00:00 UTC/);
   assert.equal(archives().length,6);
-  nodes.reviewAlignment.onclick();
+  nodes.reviewOverview.onclick();
   assert.equal(nodes.alignPanel.hidden,true);
+});
+
+test('review sections preserve the entry, chart zones, elapsed candle, target and sample period',async()=>{
+  const {nodes,run}=viewer({trend:true,hosted:true});
+  await settled();nodes.review.onclick();await settled();
+  const i=run('market.model[tf].trades.findLast(t=>t.end-t.start>=3).start');
+  run(`review.select(${i},true)`);
+  const target=nodes.reviewTargetPct;target.value='1,25';target.oninput();
+  nodes.reviewZones.onclick();
+  const panels=['overviewPane','afterPane','alignmentPane','reviewHistory'];
+  const tabs=['reviewOverview','reviewAfter','reviewAlignment','reviewDeals'];
+  function check(j){
+    for(const [k,id] of panels.entries()){
+      assert.equal(nodes[id].hidden,j!==k);
+      assert.equal(nodes[tabs[k]].getAttribute('aria-selected'),String(j===k));
+    }
+    assert.equal(nodes.reviewTargetControls.hidden,j===3);
+    assert.equal(run('review.index'),i);
+    assert.equal(run('review.zones.start'),i);
+    assert.equal(target.value,'1,25');
+  }
+  check(0);
+  nodes.reviewAfter.onclick();check(1);
+  nodes.afterSlider.value='1';nodes.afterSlider.oninput();
+  nodes.reviewAlignment.onclick();await settled();check(2);
+  nodes.reviewDeals.onclick();check(3);
+  nodes.reviewPeriod.value='recent';nodes.reviewPeriod.onchange();
+  const rows=nodes.reviewRows.innerHTML;
+  nodes.reviewAfter.onclick();check(1);
+  assert.equal(nodes.afterSlider.value,'1');
+  nodes.reviewDeals.onclick();check(3);
+  assert.equal(nodes.reviewPeriod.value,'recent');
+  assert.equal(nodes.reviewRows.innerHTML,rows);
+  nodes.reviewOverview.onclick();check(0);
 });
 
 test('current-price study uses fresh pair quotes, shares archives, and never modifies signal state',async()=>{

@@ -1,0 +1,52 @@
+<section id="labPanel" aria-label="Лаборатория ETH" hidden>
+  <div class="labFlex">
+    <div><small class="labKicker">ETH/USDT · 1 час · Все индикаторы</small>
+      <h2>Активность рынка <span id="labVersion"></span></h2></div>
+    <button id="labClose" aria-label="Закрыть лабораторию">Закрыть</button>
+  </div>
+  <div class="labFlex labControls" id="labInputs" hidden>
+    <label>Сигнал <select id="labEntry" autocomplete="off"></select></label>
+    <button id="labLast" hidden>К последнему</button>
+  </div>
+  <div class="labFlex" id="labMessage" hidden>
+    <span id="labStatus" role="status"></span>
+    <button id="labSwitch" hidden>Открыть 1 час</button>
+    <button id="labRetry" hidden>Повторить</button>
+  </div>
+  <div id="labResult" hidden>
+    <small id="labExpired" hidden>После сигнала прошло 6 часов или больше. Здесь можно посмотреть прошлые оценки.</small>
+    <div class="labFlex labTime">
+      <b id="labMode"></b><span id="labAge"></span><button id="labFollow">Последний расчёт</button>
+    </div>
+    <input type="range" min="0" max="23" step="1" value="0" id="labRange" aria-label="Время после сигнала" autocomplete="off">
+    <div class="labFlex labTicks"><span>Вход</span><span id="labRangeEnd"></span></div>
+    <div class="labMarket">
+      <div><small>Цена на момент оценки</small><strong id="labPrice"></strong><small id="labChange"></small></div>
+      <div><small>Последние 15 минут</small><strong id="labMotion"></strong><small id="labVol"></small></div>
+    </div>
+    <h3>Какой уровень будет первым за 6 часов?</h3>
+    <small id="labWindow"></small>
+    <div id="labBar" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <div class="labGrid">
+      <div><small>Цель первой</small><b class="buy" id="labPGoal"></b><span id="labGoal"></span></div>
+      <div><small>Стоп первым</small><b class="sell" id="labPStop"></b><span id="labStop"></span></div>
+      <div><small>Ни один</small><b id="labPQuiet"></b><span>Внутри ±1%</span></div>
+    </div>
+    <small id="labUnknown" hidden></small>
+    <div id="labWarning" hidden>Возможна низкая активность. Шанс остаться внутри диапазона за 6 часов — от 40%.</div>
+    <div id="labFact" hidden></div>
+    <p class="labNote">Экспериментальная оценка. Преимущество направления не подтверждено. Уровни ±1% от цены снимка не меняют выходы стратегии.</p>
+    <details>
+      <summary>Как читать оценку</summary>
+      <p>Модель F оценивает размах движения по минутным свечам. Она сравнивает 1 272 сценария с зеркальными движениями, поэтому шансы двух направлений обычно близки. При низкой активности цена может не дойти ни до цели, ни до стопа. Это не рекомендация по сделке.</p>
+      <p>Снимки доступны каждые 15 минут от входа до 5 ч 45 мин. Каждый раз берём цену открытия минуты и следующие 6 часов. Если цена коснулась обоих уровней за одну минуту и порядок неизвестен, показываем это отдельно. Итог доступен после завершения окна.</p>
+      <p>Входы берутся с графика. В лабораторном исследовании исполнение моделировалось по минутам, поэтому набор сигналов может отличаться. Расчёт не учитывает комиссии и проскальзывание.</p>
+    </details>
+  </div>
+  <details id="labJournal">
+    <summary>Журнал прогнозов <span id="labCount"></span></summary>
+    <p class="labNote">На этом устройстве сохраняются только новые оценки, полученные в первую минуту снимка, пока на экране открыта лаборатория с последним сигналом в режиме автообновления. Итоги проверяются по минутным свечам через 6 часов при открытии журнала. Архивные просмотры не записываются.</p>
+    <div class="labFlex"><span id="labStorage" role="status"></span><button id="labExport" disabled>Скачать CSV</button></div>
+    <div id="labRows"></div>
+  </details>
+</section>

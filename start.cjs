@@ -48,7 +48,7 @@ const server=http.createServer(async(req,res)=>{
     }
     if(pathname.endsWith('klines')){
       const interval=q.get('interval'),limit=Number(q.get('limit')),endTime=Number(q.get('endTime'));
-      if(!['15m','1h','4h'].includes(interval)||!Number.isInteger(limit)||limit<1||limit>1000||
+      if((!['15m','1h','4h'].includes(interval)&&!(interval==='1m'&&args.get('symbol')==='ETHUSDT'))||!Number.isInteger(limit)||limit<1||limit>1000||
          !Number.isSafeInteger(endTime)||endTime<=0)return reject(400);
       for(const k of ['interval','limit','endTime'])args.set(k,q.get(k));
     }

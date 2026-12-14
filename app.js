@@ -215,6 +215,7 @@ $('levels').onclick=()=>{
   $('levels').setAttribute('aria-pressed',String(levelsEnabled));
   draw();
 };
+const lab=createRiskPanel();
 const review=createReview(()=>touchPanel.update());
 const touchPanel=createTouchPanel(review.archiveSeries,review.getArchive);
 const pctText=p=>p==null?'—':signed(p,2)+'%';
@@ -254,6 +255,7 @@ function render(){
   status();
   compareEntries();
   review.update();
+  lab.update();
   const {model,errors,group}=market;
   for(const k of keys){
     const el=$(k);

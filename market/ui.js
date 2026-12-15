@@ -37,7 +37,8 @@ function timeline(){
     if(x.type==='structure_changed')label+=' · '+trend(x.d).toLowerCase();
     if(x.promotion)label='Перенос границы';
     const row=el('div','','event');
-    const t=el('time',time(x.t,false));t.dateTime=new Date(x.t).toISOString();t.title=time(x.t)+' UTC';
+    const showDate=Math.floor(data.asOf/(96*Q))!==Math.floor(x.t/(96*Q));
+    const t=el('time',time(x.t,showDate).replace(' · ',' '));t.dateTime=new Date(x.t).toISOString();t.title=time(x.t)+' UTC';
     const level=el('span',price(x.price)),close=el('span',price(x.close));
     level.prepend(el('small','Уровень '));close.prepend(el('small','Закрытие '));
     row.append(t,el('span',label,x.type==='native_break_confirmed'?'warn':''),level,close);
@@ -90,7 +91,9 @@ function render(){
   }else values.push(['Последнее закрытие',time(r.t)]);
   values.push(['Следующее закрытие',time(r.t+n*Q,false)+' UTC']);
   list('values',values);list('times',times);
-  $('guardLegend').hidden=$('anchorLegend').hidden=!l;
+  const sameLevel=!!l&&r.guard===r.anchor;
+  $('guardLegend').hidden=!l;$('anchorLegend').hidden=!l||sameLevel;
+  text('guardLegend',sameLevel?'Начало и граница':'Граница');
   $('content').hidden=false;
   timeline();plot();
 }
@@ -116,6 +119,7 @@ function plot(){
   const vals=data.prices.slice(-count),end=data.asOf,start=end-(count-1)*Q;
   const {confirmed:r,live,move_id}=data.frames[n];
   const lines=live?[[r.anchor,move_id,'#62d0db',[2,4]],[r.guard,r.guard_known,'#ffcc77',[6,4]]]:[];
+  if(live&&r.anchor===r.guard)lines.shift();
   const low=Math.min(...vals,...lines.map(x=>x[0])),high=Math.max(...vals,...lines.map(x=>x[0]));
   const span=Math.max(high-low,10),y=v=>y1-(y1-y0)*(.055+.89*(v-low)/span);
   const x=i=>x0+(x1-x0)*i/(count-1);
@@ -184,7 +188,9 @@ async function refresh(){
     const next=await response.json();
     if(!next.frames||next.symbol!=='ETHUSDT'||next.asOf<(data?.asOf||0))throw Error();
     const stamp=Date.parse(response.headers.get('Date'));
-    offset=Number.isFinite(stamp)?stamp+1000*Number(response.headers.get('Age')||0)-Date.now():0;
+    const origin=Number(next.servedAt)||stamp;
+    const age=1000*Number(response.headers.get('Age')||0);
+    offset=Number.isFinite(stamp)?Math.max(stamp,origin+age)-Date.now():0;
     data=next;failed=false;render();
   }catch{failed=true}
   finally{busy=false;$('reload').disabled=false;freshness()}

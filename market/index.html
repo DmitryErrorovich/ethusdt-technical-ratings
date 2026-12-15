@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<title>ETH / USDT · Market Intelligence</title>
+<link rel="stylesheet" href="/market.css">
+<script src="/market.js" defer></script>
+</head>
+<body><main>
+<!-- navigation -->
+<header>
+<div class="asset">
+<svg width="44" height="44" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="24" fill="#292e54"/><path fill="#e4e2ff" d="M24 5 13 24l11-5zm0 38L13 27l11 6z"/><path fill="#aba7fa" d="M24 5 35 24l-11-5zm0 38 11-16-11 6zM13 24l11-5v12z"/><path fill="#766ee4" d="M35 24 24 19v12z"/></svg>
+<div><h1>ETH / USDT</h1><small>Binance Spot · закрытия 15 мин</small></div>
+<div class="quote"><strong id="price">—</strong><span id="change"></span></div>
+</div>
+<div class="updates"><div><div id="status" role="status">Загрузка…</div><small id="asof">Время в UTC</small></div>
+<button id="reload" aria-label="Обновить данные" title="Обновить данные"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 5v6h-6M4 19v-6h6M4.6 9a8 8 0 0 1 14.8-1L20 11M4 13l.6 3a8 8 0 0 0 14.8-1"/></svg></button></div>
+</header>
+<div id="notice" role="alert" hidden></div>
+<section id="content" hidden>
+<div class="title"><h2>Структура рынка</h2><small>Ratchet Strict · эксперимент</small></div>
+<div id="frames" aria-label="Таймфрейм структуры" role="group"></div>
+<div class="layout">
+<article class="chart">
+<div class="line"><h2 id="chartTitle">Цена и уровни</h2><div class="switch" role="group" aria-label="Период графика"><button id="day">24 ч</button><button id="week">7 дн</button></div></div>
+<div class="legend"><span>Цена ETH</span><span id="guardLegend">Граница</span><span id="anchorLegend">Начало</span></div>
+<div class="plot"><canvas id="chart" tabindex="0" role="img" aria-label="Цена ETH по закрытиям 15 минут. Стрелки вправо и влево перемещают курсор."></canvas></div>
+<div class="plotNote" id="cursor" aria-live="polite"></div>
+</article>
+<article class="detail">
+<div class="line"><h2 id="detailTitle">Структура</h2><span id="dir"></span></div>
+<p id="observed"></p><dl id="values"></dl>
+<details><summary>Как сформированы уровни</summary>
+<dl id="times"></dl>
+<p>Начало движения — подтверждённый экстремум. Отметка на графике появляется, когда направление уже установлено. Новая граница вступает в силу только после подтверждения. Кандидат пока не влияет на структуру.</p></details>
+</article>
+</div>
+<article class="history">
+<div class="line"><h2 id="journalTitle">События</h2><small>За 24 часа · UTC</small></div>
+<div id="journal"></div><button id="expand" hidden></button>
+</article>
+</section>
+<footer>Market Intelligence · Stage 10. Структура описывает уже закрытые свечи. Прогноз направления и торговые сигналы здесь не рассчитываются.</footer>
+</main></body></html>

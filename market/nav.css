@@ -1,0 +1,6 @@
+.miNav{display:flex;align-items:center;gap:clamp(16px,3vw,34px);border-bottom:1px solid #29364c;margin:0 0 23px;font:550 14px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
+.miNav a{display:flex;align-items:center;gap:7px;min-height:40px;padding-bottom:11px;color:#a6b5cd;border-bottom:2px solid transparent;text-decoration:none;margin-bottom:-1px;white-space:nowrap}
+.miNav a:hover,.miNav a[aria-current]{color:#e5e3ff;border-color:#aaa3ff}
+.miNav span{color:#c3bfff;background:#2c2d50;font-size:12px;line-height:18px;border-radius:5px;padding:0 6px}
+@media(max-width:430px){.miNav{font-size:12px;gap:14px;justify-content:space-between;margin-bottom:17px}.miNav a{gap:4px}.miNav span{padding:0 4px}}
+@media(max-width:345px){.miNav{font-size:11px;gap:7px}.miNav span{display:none}}

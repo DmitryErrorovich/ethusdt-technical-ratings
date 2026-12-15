@@ -12,8 +12,14 @@ if(process.argv.includes('--web')){
   const cfg=require('./cloud.cjs').settings(process.env);
   // Only a whitelisted group or the disabled flag reaches the browser.
   const mode=cfg?.group||'off';
-  const web=html.replace('<html lang="ru">','<html lang="ru" data-cloud="'+mode+'">');
+  const nav=page=>read('market/nav.html').replace('data-page="'+page+'"','aria-current="page"');
+  const web=html.replace('<html lang="ru">','<html lang="ru" data-cloud="'+mode+'">')
+    .replace('</style>',()=>read('market/nav.css')+'\n</style>')
+    .replace('<main id="viewer">',()=>'<main id="viewer">'+nav('ratings'));
   fs.writeFileSync(out+'/index.html',web);
+  fs.writeFileSync(out+'/market.html',read('market/index.html').replace('<!-- navigation -->',()=>nav('market')));
+  fs.writeFileSync(out+'/market.css',read('market/nav.css')+read('market/ui.css'));
+  fs.writeFileSync(out+'/market.js',read('market/ui.js'));
   fs.writeFileSync(__dirname+'/cloud-build.json',JSON.stringify({built:Date.now()}));
   if(process.env.VERCEL==='1'){
     import('@vercel/queue').then(({QueueClient})=>{

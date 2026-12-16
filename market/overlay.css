@@ -1,0 +1,55 @@
+#structure{display:inline-flex;align-items:center;gap:6px}
+#structure svg{color:#ffca76}
+#structure[aria-pressed=true]{background:#292e54;border-color:var(--sel)}
+#structurePanel{--guard:#ffca76;margin:5px 18px 10px;padding:12px 15px 11px;background:#0e1726;border:1px solid #303e56;border-radius:12px;font-size:13px}
+.msHead{display:flex;align-items:baseline;gap:3px 12px;flex-wrap:wrap;margin-bottom:10px}
+.msHead strong{font-size:14px}
+.msHead a{margin-left:auto;display:inline-flex;gap:4px;align-items:center;text-decoration:none;font-size:12px;color:#c0bcff}
+.msHead a:hover{text-decoration:underline}
+#msNotice{color:var(--guard);font-size:13px}
+.msGrid{display:grid;grid-template-columns:minmax(320px, .75fr) 1.25fr;align-items:center;gap:12px 22px}
+#msFrames{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+#msFrames button{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:1px;padding:6px 5px;min-height:44px;background:#151e2f;color:#c6d3e5;line-height:1.4;font-size:13px}
+#msFrames b{white-space:nowrap;font-weight:600}
+#msFrames b.buy:before,#msFrames b.sell:before{content:'';display:inline-block;width:10px;height:10px;background:linear-gradient(to bottom right,transparent 42%,currentColor 44% 56%,transparent 58%),linear-gradient(currentColor,currentColor) right top/8px 2px no-repeat,linear-gradient(currentColor,currentColor) right top/2px 8px no-repeat;vertical-align:1px;margin-right:5px}
+#msFrames b.sell:before{transform:rotate(90deg)}
+#msFrames button[aria-pressed=true]{background:#232946;border-color:var(--sel);color:var(--ink);box-shadow:inset 0 0 0 .5px var(--sel)}
+.msGrid dl{display:grid;grid-template-columns:repeat(4,1fr);margin:0;gap:7px}
+.msGrid dl div{border-left:1px solid var(--line);padding-left:clamp(9px,1.3vw,23px)}
+.msGrid dt{color:var(--dim);font-size:12px}
+.msGrid dd{margin:1px 0 0;font-size:16px;line-height:1.4;font-weight:600}
+#msGuard{color:var(--guard)}
+#msGuardTitle:before{display:inline-block;content:'';vertical-align:middle;border-top:2px dashed var(--guard);width:15px;margin-right:6px}
+.msRead{display:flex;align-items:flex-start;gap:9px;color:#c6d3e5;margin-top:11px;padding-top:10px;border-top:1px solid var(--line);line-height:1.5}
+.msRead svg{flex:none;color:var(--sel);margin-top:1px}
+#msTitle{color:#d0ccff;margin-right:3px}
+.msRead details{margin:0 0 0 auto;font-size:12px}
+.msRead details[open]{flex:1 0 34%}
+.msRead summary{margin-left:auto;color:#b9b4ff;white-space:nowrap;font-size:12px}
+.msRead p{margin:6px 0 0}
+@media(max-width:1020px){
+  .msGrid{grid-template-columns:1fr;gap:12px}
+  .msGrid dl div:first-child{padding-left:0;border-left:none}
+  .msRead{display:grid;grid-template-columns:auto 1fr;gap:4px 8px}
+  .msRead details{grid-column:2;margin:0}
+  .msRead summary{margin:0}
+}
+@media(max-width:640px){
+  #structurePanel{margin:5px 6px 8px;padding:10px}
+  .msHead{gap:4px 6px;margin-bottom:9px}
+  .msHead small{width:100%;order:3}
+  .msHead a,.msHead small{font-size:11.5px}
+  #msFrames button{padding:5px 1px}
+  .msGrid{gap:9px}
+  .msGrid dl{grid-template-columns:1fr 1fr;gap:6px 10px}
+  .msGrid dl div{padding:0;border:none}
+  .msGrid dd{font-size:15px;margin:0}
+  .msRead{margin-top:8px;padding-top:8px;line-height:1.45}
+  .msRead svg{display:none}
+  .msRead details,.msRead>div{grid-column:1/-1}
+  .msRead summary{padding:4px 0}
+}
+@media(max-width:365px){
+  #msFrames button{font-size:12px}
+  #msFrames b.buy:before,#msFrames b.sell:before{display:none}
+}

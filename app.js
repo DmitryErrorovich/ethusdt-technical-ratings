@@ -215,6 +215,8 @@ $('levels').onclick=()=>{
   $('levels').setAttribute('aria-pressed',String(levelsEnabled));
   draw();
 };
+// The hosted overlay reads the current chart. Never feed structure back into TR.
+const structure=hosted && typeof RatingsStructure!=='undefined' ? RatingsStructure.create(draw) : null;
 const lab=createRiskPanel();
 const review=createReview(()=>touchPanel.update());
 const touchPanel=createTouchPanel(review.archiveSeries,review.getArchive);
@@ -256,6 +258,7 @@ function render(){
   compareEntries();
   review.update();
   lab.update();
+  structure?.setPair(market.symbol);
   const {model,errors,group}=market;
   for(const k of keys){
     const el=$(k);
@@ -334,7 +337,7 @@ function draw(){
   $('levelInfo').hidden=!levelsEnabled||!m;
   $('figureInfo').hidden=!figuresEnabled||!m;
   $('figureControls').hidden=!figuresEnabled||!m;
-  if(!m||!W){geom=null;return;}
+  if(!m||!W){structure?.present(null);geom=null;return;}
   const b=m.b,last=b.length-1,left=11,right=W-79,top=10,bottom=H-91,vb=H-32;
   const count=Math.min(v.size,b.length);
   v.offset=Math.min(b.length-count,Math.max(0,Math.round(v.offset)));
@@ -390,6 +393,11 @@ function draw(){
       if(Number.isFinite(level)){min=Math.min(min,level);max=Math.max(max,level)}
     }
   }
+  const guard=structure?.present({
+    m,tf,step:TR.intervals[tf],quarter:market.model['15m'],
+    failed:!!(market.errors[tf]||market.errors['15m']),
+    history:end!==last||!!pin||(review.index>=0&&review.index!==m.pos?.start)
+  });
   const study=end===last?touchPanel.plan:null;
   const span=max-min||min*.01;
   if(study){
@@ -397,6 +405,10 @@ function draw(){
     for(const level of [study.target,study.stop]){
       if(level>=floor&&level<=ceil){min=Math.min(min,level);max=Math.max(max,level)}
     }
+  }
+  // Keep the chart legible if the higher-timeframe guard is far outside the viewport.
+  if(guard&&guard.price>=min-span*.6&&guard.price<=max+span*.6){
+    min=Math.min(min,guard.price);max=Math.max(max,guard.price);
   }
   const pad=(max-min||min*.01)*.135;
   for(const z of zones){min=Math.min(min,z.low);max=Math.max(max,z.high)}
@@ -496,6 +508,7 @@ function draw(){
     g.fillStyle=exitColor;g.fillRect(mid-44,H-27,88,23);
     text(when(pin.t),mid,H-15,'#151c26',11,'center',true);
   }
+  if(guard)structure.line(g,guard,{left,right,top,bottom,dx,x,y,start,begin:b[start].t,step:TR.intervals[tf]});
   const body=Math.max(1,Math.min(dx*.74,32));
   for(let i=start;i<=end;i++){
     const bar=b[i],u=x(i),col=bar.o<=bar.c?buy:sell;
@@ -584,6 +597,9 @@ function draw(){
     stroke(x(guide.i),guide.y,at<guide.x?at+76:at,guide.y,entryColor,[4,3],1.4);
     priceTag(guide.price,guide.y,entryColor,at);
   }
+  if(guard)structure.tag(g,guard,{right,top,bottom,y,occupied:[
+    y(b[last].c),guide?.y,hit?hover.y:undefined
+  ]});
   const targets=review.index>=0?[]:null;
   let lastTypeX=-Infinity;
   for(let i=start;i<=end;i++){

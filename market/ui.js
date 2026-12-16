@@ -22,7 +22,8 @@ const names={touch_start:'Касание границы',wick_cross:'Проко�
  structure_changed:'Смена структуры',post_break_first_touch:'Первое касание после слома',
  post_break_return:'Возврат за прежний уровень',post_break_recross:'Повторный выход за прежний уровень',
  post_break_native_return:'Возврат подтверждён закрытием'};
-let data,n=16,count=672,expanded=false,point=null,busy=false,failed=false,offset=0;
+// A link from the ratings chart may select a structure interval.
+let data,n=({'#15m':1,'#1h':4})[location.hash]||16,count=672,expanded=false,point=null,busy=false,failed=false,offset=0;
 function list(id,pairs){
   $(id).replaceChildren(...pairs.map(([label,value,color])=>{
     const row=el('div','');row.append(el('dt',label),el('dd',value,color));return row;

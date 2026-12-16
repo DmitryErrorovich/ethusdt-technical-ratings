@@ -1,0 +1,35 @@
+<section id="structurePanel" aria-label="Текущая структура ETH" hidden>
+  <div class="msHead">
+    <strong>Структура рынка</strong>
+    <small id="msTime"></small>
+    <a id="msJournal" href="/market.html" target="_blank" rel="noopener">Журнал событий <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 10 10 2M3 2h7v7"/></svg></a>
+  </div>
+  <div id="msNotice" role="status" hidden></div>
+  <div id="msData" hidden>
+    <div class="msGrid">
+      <div id="msFrames" role="group" aria-label="Интервал структуры, независимо от графика">
+        <button id="ms1" aria-pressed="false">15 мин <b></b></button>
+        <button id="ms4" aria-pressed="false">1 ч <b></b></button>
+        <button id="ms16" aria-pressed="true">4 ч <b></b></button>
+      </div>
+      <dl>
+        <div><dt id="msGuardTitle">Граница</dt><dd id="msGuard"></dd></div>
+        <div><dt id="msGapTitle">До границы</dt><dd id="msGap"></dd></div>
+        <div><dt>От экстремума</dt><dd id="msAge"></dd></div>
+        <div><dt id="msCloseTitle">До закрытия</dt><dd id="msClose"></dd></div>
+      </dl>
+    </div>
+    <div class="msRead">
+      <svg width="19" height="18" viewBox="0 0 20 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M1 9h4l3-7 4 14 3-7h4"/></svg>
+      <div><strong id="msTitle"></strong> <span id="msText"></span></div>
+      <details>
+        <summary>Как читать</summary>
+        <div>
+          <p id="msOrigin"></p>
+          <p>Интервал структуры выбирается отдельно от интервала свечей. Жёлтая линия начинается с момента, когда граница стала известна. Фиолетовый стоп стратегии рассчитывается отдельно.</p>
+          <p>Расстояние считается от цены границы по последнему закрытию 15 мин. Стрелка у цены границы означает, что уровень за пределами шкалы. Прокол тенью и касание уровня не подтверждают слом. Время указано в часовом поясе графика. Структура не меняет сигналы и не оценивает вероятность сделки.</p>
+        </div>
+      </details>
+    </div>
+  </div>
+</section>

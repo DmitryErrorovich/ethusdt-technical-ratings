@@ -14,7 +14,9 @@ if(process.argv.includes('--web')){
   const mode=cfg?.group||'off';
   const nav=page=>read('market/nav.html').replace('data-page="'+page+'"','aria-current="page"');
   const web=html.replace('<html lang="ru">','<html lang="ru" data-cloud="'+mode+'">')
-    .replace('</style>',()=>read('market/nav.css')+'\n</style>')
+    .replace('</style>',()=>read('market/nav.css')+'\n'+read('market/overlay.css')+'\n</style>')
+    .replace('<!-- STRUCTURE_PANEL -->',()=>read('market/overlay.html'))
+    .replace('</head>',()=>'<script>\n'+read('market/overlay.js')+'\n</script>\n</head>')
     .replace('<main id="viewer">',()=>'<main id="viewer">'+nav('ratings'));
   fs.writeFileSync(out+'/index.html',web);
   fs.writeFileSync(out+'/market.html',read('market/index.html').replace('<!-- navigation -->',()=>nav('market')));

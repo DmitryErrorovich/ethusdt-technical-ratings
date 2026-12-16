@@ -20,6 +20,31 @@
 .msGrid dd{margin:1px 0 0;font-size:16px;line-height:1.4;font-weight:600}
 #msGuard{color:var(--guard)}
 #msGuardTitle:before{display:inline-block;content:'';vertical-align:middle;border-top:2px dashed var(--guard);width:15px;margin-right:6px}
+#msDetail{display:grid;grid-template-columns:1fr 1.24fr 1.08fr;gap:0 20px;margin-top:11px;padding-top:10px;border-top:1px solid var(--line);font-size:12px}
+#msDetail>div{min-width:0}
+.msHistory,.msCandle{padding-left:20px;border-left:1px solid var(--line)}
+.msCaption,.msRows div{display:flex;align-items:baseline;justify-content:space-between;gap:3px 8px;flex-wrap:wrap}
+.msCaption strong{font-size:13px;font-weight:600}
+#msWindow,.msRows dt{color:var(--dim)}
+#msStage{color:#d1cbff;background:#262746;border-radius:5px;padding:1px 7px;font-weight:550}
+.msRows{margin:8px 0 0;display:grid;gap:5px}
+.msRows dd{margin:0 0 0 auto;font-size:13px;font-weight:550}
+.msLeg dd{font-size:14px}
+.msTrack{position:relative;margin-top:10px;height:5px;border-radius:5px;overflow:hidden;background:#293650}
+.msTrack i{position:absolute;height:100%;left:0;background:var(--sel);border-radius:5px}
+#msRange{background:repeating-linear-gradient(120deg,#a69cf4 0 2px,#393755 2px 4px)}
+#msDelta{color:#c6d3e5}
+.msPlot{height:46px;position:relative;margin:3px 0}
+.msPlot svg{display:block}
+.msPlot i{position:absolute;transform:translate(-50%,-50%);background:currentColor;border-radius:50%;height:6px;width:6px;box-shadow:0 0 0 1.5px #0e1726}
+.msPlot i:last-child{height:8px;width:8px}
+#msZero,#msStart{stroke:var(--guard);stroke-width:1.2;vector-effect:non-scaling-stroke}
+#msArea{fill:var(--sel);opacity:.12}
+#msPath{stroke:#b3baff;stroke-width:1.8;vector-effect:non-scaling-stroke}
+.msLabels{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));text-align:center;line-height:1.35;white-space:pre;font-size:11.5px}
+.msLabels span::first-line{font-weight:550}
+.msLabels span:not(.buy,.sell,.exit){color:var(--dim)}
+#msReset{display:block;margin-top:5px;color:var(--guard)}
 .msRead{display:flex;align-items:flex-start;gap:9px;color:#c6d3e5;margin-top:11px;padding-top:10px;border-top:1px solid var(--line);line-height:1.5}
 .msRead svg{flex:none;color:var(--sel);margin-top:1px}
 #msTitle{color:#d0ccff;margin-right:3px}
@@ -28,6 +53,8 @@
 .msRead summary{margin-left:auto;color:#b9b4ff;white-space:nowrap;font-size:12px}
 .msRead p{margin:6px 0 0}
 @media(max-width:1020px){
+  #msDetail{grid-template-columns:1fr 1fr;gap:12px 20px}
+  .msHistory{grid-column:1/-1;grid-row:2;padding:8px 0 0;border:none;border-top:1px solid var(--line)}
   .msGrid{grid-template-columns:1fr;gap:12px}
   .msGrid dl div:first-child{padding-left:0;border-left:none}
   .msRead{display:grid;grid-template-columns:auto 1fr;gap:4px 8px}
@@ -35,6 +62,11 @@
   .msRead summary{margin:0}
 }
 @media(max-width:640px){
+  #msDetail{grid-template-columns:1fr;gap:9px;margin-top:9px;padding-top:9px}
+  .msCandle{border:none;border-top:1px solid var(--line);padding:8px 0 0}
+  .msRows{margin-top:5px;gap:2px}
+  .msTrack{margin-top:6px}
+  .msLabels{font-size:11px}
   #structurePanel{margin:5px 6px 8px;padding:10px}
   .msHead{gap:4px 6px;margin-bottom:9px}
   .msHead small{width:100%;order:3}

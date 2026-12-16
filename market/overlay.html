@@ -19,6 +19,40 @@
         <div><dt id="msCloseTitle">До закрытия</dt><dd id="msClose"></dd></div>
       </dl>
     </div>
+    <div id="msDetail" hidden>
+      <div class="msLeg">
+        <div class="msCaption"><strong id="msDirection"></strong><span id="msStage"></span></div>
+        <dl class="msRows">
+          <div><dt>Движение от начала</dt><dd id="msMove"></dd></div>
+          <div><dt>Глубина отката</dt><dd id="msDepth"></dd></div>
+        </dl>
+        <div class="msTrack" aria-hidden="true"><i id="msRange"></i><i id="msFilled"></i></div>
+      </div>
+      <div class="msHistory">
+        <div class="msCaption"><strong>До границы за час</strong><span id="msDelta"></span></div>
+        <div class="msPlot" aria-hidden="true">
+          <svg width="100%" height="100%" viewBox="0 0 400 52" preserveAspectRatio="none">
+            <path id="msArea"/>
+            <path id="msZero" stroke-dasharray="4 4"/>
+            <path id="msStart" stroke-dasharray="2 2"/>
+            <path id="msPath" fill="none" stroke-linejoin="round"/>
+          </svg>
+          <i id="msDot0"></i><i id="msDot1"></i><i id="msDot2"></i><i id="msDot3"></i><i id="msDot4"></i>
+        </div>
+        <div class="msLabels" aria-label="Расстояние по закрытиям 15 мин">
+          <span id="msPoint0"></span><span id="msPoint1"></span><span id="msPoint2"></span><span id="msPoint3"></span><span id="msPoint4"></span>
+        </div>
+        <small id="msReset" hidden></small>
+      </div>
+      <div class="msCandle">
+        <div class="msCaption"><strong id="msBar"></strong><span id="msWindow"></span></div>
+        <dl class="msRows">
+          <div><dt id="msCountTitle"></dt><dd id="msCount"></dd></div>
+          <div><dt id="msStateTitle"></dt><dd id="msState"></dd></div>
+          <div><dt id="msBreakTitle"></dt><dd id="msBreak"></dd></div>
+        </dl>
+      </div>
+    </div>
     <div class="msRead">
       <svg width="19" height="18" viewBox="0 0 20 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M1 9h4l3-7 4 14 3-7h4"/></svg>
       <div><strong id="msTitle"></strong> <span id="msText"></span></div>
@@ -26,6 +60,9 @@
         <summary>Как читать</summary>
         <div>
           <p id="msOrigin"></p>
+          <p>Откат показывает, какую долю движения от начала до крайней цены рынок уже прошёл обратно. «Коррекция» означает, что цена находится между этими точками. Если порядок экстремумов внутри свечи неизвестен, штриховка показывает диапазон возможных значений. Шкала заканчивается на 100%.</p>
+          <p>На мини-графике ноль соответствует жёлтой границе. Плюс означает сторону подтверждённой структуры, минус — выход за границу. Изменение за 15 мин указано в процентных пунктах. При смене уровня линия начинается заново.</p>
+          <p>Считаем каждое закрытие 15 мин строго за границей в текущей свече. При открытии новой свечи счёт начинается заново. Слом можно подтвердить только на закрытии выбранного интервала.</p>
           <p>Интервал структуры выбирается отдельно от интервала свечей. Жёлтая линия начинается с момента, когда граница стала известна. Фиолетовый стоп стратегии рассчитывается отдельно.</p>
           <p>Расстояние считается от цены границы по последнему закрытию 15 мин. Стрелка у цены границы означает, что уровень за пределами шкалы. Прокол тенью и касание уровня не подтверждают слом. Время указано в часовом поясе графика. Структура не меняет сигналы и не оценивает вероятность сделки.</p>
         </div>

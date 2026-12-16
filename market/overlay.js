@@ -13,7 +13,7 @@ const RatingsStructure=(()=>{
   function valid(data,now){
     const t=data?.asOf;
     if(data?.symbol!=='ETHUSDT'||data.version!=='mi-stage10-v1'||!cents(t)||t%Q||t>now+3000||
-       !Array.isArray(data.prices)||data.prices.length!==672||!cents(data.prices.at(-1)))return false;
+       !Array.isArray(data.prices)||data.prices.length!==672||!data.prices.slice(-16).every(cents))return false;
     return periods.every(n=>{
       const frame=data.frames?.[n],r=frame?.confirmed,l=frame?.live,interval=n*Q;
       if(r?.t!==t-t%interval||![1,-1,0].includes(r.d))return false;
@@ -30,6 +30,55 @@ const RatingsStructure=(()=>{
   function duration(ms){
     const minutes=Math.ceil(ms/60000),h=Math.floor(minutes/60),m=minutes%60;
     return h?h+' ч'+(m?' '+m+' мин':''):m+' мин';
+  }
+  const signed=x=>(x>0?'+':x<0?'−':'')+(x!==0&&Math.abs(x)<.005?
+    Math.abs(x).toLocaleString('ru-RU',{maximumSignificantDigits:1}):fmt(Math.abs(x)));
+  function movement(l){
+    const b=l.depth_bounds;
+    if(!Array.isArray(b)||b.length!==2||!b.every(Number.isFinite)||b[0]<0||b[1]<b[0])
+      return {stage:'Недостаточно данных',depth:'—'};
+    const [lo,hi]=b.map(x=>100*x);
+    // Never collapse uncertainty to a single number, even for a sub-tick range.
+    let depth=lo>0&&lo<.005?'<0,01':fmt(lo);
+    if(hi!==lo){
+      depth=fmt(lo)===fmt(hi)?fmt(Math.floor(lo*100)/100)+'–'+fmt(Math.ceil(hi*100)/100):
+        fmt(lo)+'–'+fmt(hi);
+    }
+    const stage=hi===0?'На экстремуме':lo===0?'У экстремума':
+      lo>100?'За началом движения':lo===100?'У начала движения':'Коррекция';
+    return {stage,depth:depth+'%',lo,hi};
+  }
+  // The snapshot is a contiguous array of 15m closes ending at asOf.
+  // The first point belongs to the new guard, never backfill it into older prices.
+  function history(s,n){
+    const {confirmed:r}=s.frames[n];
+    const points=[];
+    const distance=(a,b)=>a===b?0:100*r.d*(a-b)/r.guard;
+    for(let i=0;i<5;i++){
+      const t=s.asOf-(4-i)*Q,close=s.prices.at(i-5);
+      points.push({t,gap:t<r.guard_known?null:distance(close,r.guard)});
+    }
+    const a=points[3].gap,b=points[4].gap;
+    const delta=a===null?null:distance(s.prices.at(-1),s.prices.at(-2));
+    const trend=a===null?'Новая граница':a===b?'Без изменений':b===0?'На границе':
+      b<0&&a>=0?'Выход за границу':a<0&&b>0?'Возврат':
+      Math.abs(b)<Math.abs(a)?'Приближается':b<0?'Дальше за границу':'Отдаляется';
+    return {points,delta,trend,reset:r.guard_known>=s.asOf-4*Q};
+  }
+  function candle(s,n){
+    const {confirmed:r,live:l}=s.frames[n];
+    const total=(s.asOf-r.t)/Q;
+    // The close at r.t finished the previous native bar. Each subsequent close
+    // counts, including consecutive ones with no new journal event.
+    const beyond=total?s.prices.slice(-total).filter(c=>r.d*(c-r.guard)<0).length:0;
+    const state={
+      beyond:'За границей',returned:l.close===r.guard?'Возврат на границу':'Выход и возврат',
+      touch_only:'Касание',wick_only:'Прокол тенью',no_breach:'Без касания'
+    }[l.current_bar_state];
+    const closed=r.close_breach?'Прежняя пробита':r.promotion?'Перенос границы':
+      r.wick_breach?'Прокол тенью':r.guard_known===r.t?'Новая граница':
+      l.close===r.guard?'Касание':'Без изменений';
+    return {total,beyond,state,closed};
   }
   function describe(frame,n,snapshot){
     const {confirmed:r,live:l}=frame;
@@ -112,6 +161,58 @@ const RatingsStructure=(()=>{
     const now=()=>Date.now()+offset;
     const visible=()=>enabled&&eth&&!document.hidden;
     function set(id,str){const el=$(id);if(el.textContent!==str)el.textContent=str}
+    function plot(){
+      const {points,trend,delta,reset}=history(snapshot,n);
+      set('msDelta',trend+(delta===null?'':' · '+signed(delta)+' п.п. за 15 мин'));
+      $('msDelta').title='Изменение расстояния со знаком за 15 мин';
+      const first=points.findIndex(p=>p.gap!==null);
+      const values=points.slice(first).map(p=>p.gap);
+      const high=Math.max(0,...values),low=Math.min(0,...values);
+      const x=i=>40+i*80,y=v=>high===low?26:6+40*(high-v)/(high-low);
+      const zero=y(0),path=values.map((v,i)=>(i?'L':'M')+x(first+i)+' '+y(v)).join(' ');
+      $('msZero').setAttribute('d','M0 '+zero+'H400');
+      $('msPath').setAttribute('d',path);
+      $('msArea').setAttribute('d',path+'V'+zero+'H'+x(first)+'Z');
+      $('msStart').setAttribute('d',reset?'M'+x(first)+' 0V52':'');
+      $('msReset').hidden=!reset;
+      set('msReset',reset?'Граница установлена в '+hhmm(points[first].t)+'. Отсчёт начат заново.':'');
+      points.forEach(({t,gap},i)=>{
+        const dot=$('msDot'+i),point=$('msPoint'+i);
+        const color=gap===null?'':gap<0?'sell':gap>0?'buy':'exit';
+        dot.hidden=gap===null;
+        if(!dot.hidden){
+          dot.className=reset&&i===first?'exit':color;
+          dot.setAttribute('style','left:'+x(i)/4+'%;top:'+y(gap)*100/52+'%');
+        }
+        point.className=color;
+        set('msPoint'+i,(gap===null?'—':signed(gap)+'%')+'\n'+hhmm(t));
+      });
+    }
+    function details(frame){
+      const {confirmed:r,live:l}=frame,name=names[n];
+      $('msDetail').hidden=!l;
+      if(!l)return;
+      const leg=movement(l),bar=candle(snapshot,n);
+      set('msDirection','Структура '+name+' · '+(r.d===1?'Рост':'Снижение'));
+      set('msStage',leg.stage);
+      set('msMove',signed(l.move_from_anchor_pct)+'%');
+      set('msDepth',leg.depth);
+      for(const [id,pct] of [['msFilled',leg.lo],['msRange',leg.hi]]){
+        $(id).setAttribute('style','width:'+Math.min(100,pct??0)+'%');
+      }
+      plot();
+      const child=n>1;
+      set('msBar',child?'Внутри свечи '+name:'Закрытая свеча 15 мин');
+      set('msWindow',child?hhmm(r.t)+' – '+hhmm(l.next_native_close):hhmm(r.t));
+      set('msCountTitle',child?'Закрытия 15 мин за границей':'Цена закрытия');
+      set('msCount',child?(bar.total?bar.beyond+' из '+bar.total:'Пока нет'):money(l.close));
+      set('msStateTitle',bar.total?'Цена и граница':'Граница на закрытии');
+      set('msState',bar.total?bar.state:bar.closed);
+      $('msState').className=bar.total&&bar.beyond?'exit':'';
+      set('msBreakTitle','Слом на закрытии '+hhmm(r.t));
+      set('msBreak',r.close_breach?'Подтверждён':'Нет');
+      $('msBreak').className=r.close_breach?'exit':'';
+    }
     function present(chart){
       if(!enabled||!eth)return null;
       const t=now(),warning=issue(snapshot,t,chart,failed);
@@ -141,11 +242,8 @@ const RatingsStructure=(()=>{
       set('msClose',duration(close-t));
       set('msTitle',relation(chart.m.rows.at(-1),chart.step/Q,n,r.d,chart.m.live));
       set('msText',describe(frame,n,snapshot.asOf));
-      const depth=l?.depth_bounds;
-      const pullback=Array.isArray(depth)&&depth.length===2&&depth.every(Number.isFinite)?
-        ' Откат '+[...new Set(depth.map(v=>fmt(v*100)))].join('–')+'%.':'';
-      set('msOrigin',l?'Экстремум '+money(r.anchor)+' USDT. Движение от него '+(l.move_from_anchor_pct>0?'+':'')+
-        fmt(l.move_from_anchor_pct)+'%.'+pullback+' Граница известна с '+time(r.guard_known)+'.':'');
+      details(frame);
+      set('msOrigin',l?'Начало движения '+money(r.anchor)+' USDT. Граница известна с '+time(r.guard_known)+'.':'');
       return guard;
     }
     function schedule(){
@@ -198,6 +296,6 @@ const RatingsStructure=(()=>{
     document.addEventListener('visibilitychange',()=>{sync();if(visible())redraw()});
     return {setPair,present,line,tag};
   }
-  return {create,valid,issue,describe,relation,line,tag};
+  return {create,valid,issue,describe,relation,line,tag,history,candle,movement};
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=RatingsStructure;

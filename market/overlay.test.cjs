@@ -34,7 +34,8 @@ test('refuse wrong pair, future snapshot, wrong units, inconsistent periods or g
   for(const change of [s=>s.symbol='BTCUSDT',s=>s.version='v0',s=>s.frames[16].confirmed.t+=Q,
     s=>s.frames[16].confirmed.guard_known=T,s=>s.frames[4].live.close++,
     s=>s.frames[16].confirmed.guard/=100,s=>s.frames[4].live.signed_distance_to_guard_pct++,
-    s=>s.frames[1].live.next_native_close+=Q,s=>s.frames[1].live=null,s=>s.prices.pop()]){
+    s=>s.frames[1].live.next_native_close+=Q,s=>s.frames[1].live=null,s=>s.prices.pop(),
+    s=>s.prices[s.prices.length-15]=null]){
     const s=snapshot();change(s);assert(!overlay.valid(s,T));
   }
   assert(!overlay.valid(snapshot(T+Q),T));
@@ -100,6 +101,92 @@ function fixture(){
     update(time){view=chart(time);view.m.updated=view.quarter.updated=t;draw()}};
 }
 const settle=()=>new Promise(resolve=>setImmediate(resolve));
+function january(){
+  const s=snapshot(),f=s.frames[16];
+  s.prices.splice(-9,9,327606,326405,323850,323016,322190,317343,317394,319840,322600);
+  f.live.depth_bounds=[1-30600/60572,1-30600/60572];
+  s.journal=[{stream:'strict:16',type:'child_close_beyond',t:T-3*Q}];
+  return s;
+}
+test('Jan 19 10:00 UTC counts actual 15m closes including consecutive ones and uses the unrounded price delta',async()=>{
+  const s=january(),f=fixture(),{nodes}=f;
+  assert(overlay.valid(s,T));
+  assert.deepEqual(overlay.history(s,16).points.map(p=>+p.gap.toFixed(2)),[1.12,-.41,-.39,.38,1.24]);
+  nodes.structure.onclick();f.requests[0].reply(s);await settle();
+  assert.equal(nodes.msCount.textContent,'2 из 8');
+  assert.equal(nodes.msState.textContent,'Выход и возврат');
+  assert.equal(nodes.msBreak.textContent,'Нет');
+  assert.equal(nodes.msDelta.textContent,'Отдаляется · +0,87 п.п. за 15 мин');
+  assert.equal(nodes.msMove.textContent,'+10,48%');
+  assert.equal(nodes.msStage.textContent,'Коррекция');
+  assert.equal(nodes.msDepth.textContent,'49,48%');
+  assert(nodes.msReset.hidden);
+  nodes.ms4.onclick();assert.equal(nodes.msCount.textContent,'Пока нет');
+  nodes.ms1.onclick();assert.equal(nodes.msCountTitle.textContent,'Цена закрытия');
+  nodes.ms16.onclick();assert.equal(nodes.msCount.textContent,'2 из 8');
+  assert.equal(f.requests.length,1);
+});
+test('a new or promoted guard resets the plot and cannot itself cause a price trend',async()=>{
+  const s=snapshot(),r=s.frames[4].confirmed;
+  Object.assign(r,{guard_known:T,promotion:1});
+  const hist=overlay.history(s,4);
+  assert.equal(hist.reset,true);assert.equal(hist.delta,null);
+  assert.deepEqual(hist.points.slice(0,4).map(p=>p.gap),[null,null,null,null]);
+  const f=fixture();
+  f.nodes.structure.onclick();f.requests[0].reply(s);await settle();f.nodes.ms4.onclick();
+  assert(!f.nodes.msReset.hidden);
+  assert.equal(f.nodes.msDelta.textContent,'Новая граница');
+  assert(f.nodes.msDot3.hidden);assert(!f.nodes.msDot4.hidden);
+  assert.equal(f.nodes.msState.textContent,'Перенос границы');
+  const next=snapshot(T+Q);next.frames[4].confirmed.guard_known=T;
+  const later=overlay.history(next,4);
+  assert.equal(later.points[2].gap,null);
+  assert.equal(later.delta,0);assert.equal(later.trend,'Без изменений');
+});
+test('on a falling structure a higher close reduces the signed gap, equality does not count as a break',()=>{
+  const s=snapshot(T+3*Q,330001);
+  s.prices.splice(-5,5,331000,331000,330000,329999,330001);
+  s.frames[4].live.current_bar_state='beyond';
+  const bar=overlay.candle(s,4),h=overlay.history(s,4);
+  assert.equal(bar.total,3);assert.equal(bar.beyond,1);
+  assert.equal(h.trend,'Выход за границу');assert(h.delta<0);
+  assert(h.points[4].gap<0);assert(h.points[2].gap===0);
+  s.prices.splice(-2,2,330010,330001);
+  assert.equal(overlay.history(s,4).trend,'Приближается');
+  s.prices.splice(-2,2,330001,330010);
+  assert.equal(overlay.history(s,4).trend,'Дальше за границу');
+  s.prices.splice(-2,2,330010,329900);
+  assert.equal(overlay.history(s,4).trend,'Возврат');
+});
+test('native close starts an empty intrabar window, even following a confirmed break',()=>{
+  const s=snapshot(T+2*H);
+  for(const n of [1,4,16]){
+    const r=s.frames[n].confirmed;
+    Object.assign(r,{close_breach:1,guard_known:r.t});
+    const bar=overlay.candle(s,n);
+    assert.equal(bar.total,0);assert.equal(bar.beyond,0);
+    assert.equal(bar.closed,'Прежняя пробита');
+    assert.equal(overlay.history(s,n).delta,null);
+  }
+});
+test('depth is a fraction of the excursion, keeps ranges and handles a full retracement',()=>{
+  const leg=depth_bounds=>overlay.movement({depth_bounds});
+  assert.equal(leg([0,0]).stage,'На экстремуме');
+  assert.equal(leg([0,.27]).stage,'У экстремума');
+  assert.equal(leg([.122,.38]).depth,'12,20–38,00%');
+  assert.equal(leg([.401001,.401002]).depth,'40,10–40,11%');
+  assert.equal(leg([1,1]).stage,'У начала движения');
+  assert.equal(leg([1.13,1.13]).depth,'113,00%');
+  for(const b of [undefined,[null,null],[.3,.1],[-1,0],[0,NaN]])assert.equal(leg(b).depth,'—');
+});
+test('unconfirmed frame hides prior details, without affecting other periods',async()=>{
+  const s=january(),f=fixture(),{nodes}=f;
+  s.frames[4]={confirmed:{t:T,d:0,close_breach:1},status:'unconfirmed',live:null};
+  nodes.structure.onclick();f.requests[0].reply(s);await settle();
+  assert(!nodes.msDetail.hidden);
+  nodes.ms4.onclick();assert(nodes.msDetail.hidden);assert(!f.guard);
+  nodes.ms16.onclick();assert(!nodes.msDetail.hidden);assert(f.guard);
+});
 test('opt-in only, switch intervals without requests, isolate late ETH responses and pause in background',async()=>{
   const f=fixture(),{nodes,requests,controller}=f;
   assert.equal(requests.length,0);

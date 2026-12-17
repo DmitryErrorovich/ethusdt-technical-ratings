@@ -12,7 +12,8 @@ function createReview(onArchiveReady){
   const stamp=t=>date(t)+' '+clock(t);
   const targetInput=$('reviewTargetPct'),targetValues={};
   let targetFrame=null;
-  const tabs=['reviewOverview','reviewAfter','reviewAlignment','reviewDeals'];
+  const situation=createSituation({archiveSeries,getArchive,dailySources});
+  const tabs=['reviewOverview','reviewSituation','reviewAfter','reviewAlignment','reviewDeals'];
   let activeTab='reviewOverview',zonesEnabled=false,zones=null;
   let targetNow=null,requestedBars=null,afterKey='';
   function parsePercent(raw){
@@ -262,6 +263,8 @@ function createReview(onArchiveReady){
     if(!$('afterPanel').hidden)showAfter(m);
     $('alignPanel').hidden=!available||activeTab!=='reviewAlignment';
     if(!$('alignPanel').hidden)showAlignment(m);
+    if(enabled&&index>=0&&m&&activeTab==='reviewSituation')situation.show(m,index,targetNow);
+    else situation.hide();
   }
   function showTarget({target,d},archive){
     targetNow=target;
@@ -421,7 +424,7 @@ function createReview(onArchiveReady){
       button.tabIndex=selected?0:-1;
       $(button.getAttribute('aria-controls')).hidden=!selected;
     }
-    $('reviewTargetControls').hidden=id==='reviewDeals';
+    $('reviewTargetControls').hidden=id==='reviewDeals'||id==='reviewSituation';
     showExtras();
   }
   for(const [i,tab] of tabs.entries()){
@@ -457,5 +460,5 @@ function createReview(onArchiveReady){
   $('reviewPrev').onclick=()=>select(indices[indices.indexOf(index)-1],true);
   $('reviewNext').onclick=()=>select(indices[indices.indexOf(index)+1],true);
   $('reviewFocus').onclick=()=>select(index,true);
-  return {archiveSeries,getArchive,update,select,get index(){return index},get zones(){return zones}};
+  return {archiveSeries,getArchive,update,select,planEdited:situation.planEdited,get index(){return index},get zones(){return zones}};
 }

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 'use strict';
-function createTouchPanel(archiveSeries,getArchive){
+function createTouchPanel(archiveSeries,getArchive,onEdit){
   const button=$('touchToggle'),panel=$('touchPanel'),goal=$('touchTarget'),stop=$('touchStop'),term=$('touchHours');
   const drafts=new Map(),quotes=new Map();
   let activeSymbol=null,plan=null,open=false;
@@ -79,8 +79,12 @@ function createTouchPanel(archiveSeries,getArchive){
   };
   function edit(){
     drafts.set(market.symbol,{goal:goal.value,stop:stop.value,term:term.value});
+    onEdit?.();
     update();draw();
   }
   goal.oninput=stop.oninput=term.onchange=edit;
-  return {update,get plan(){return plan}};
+  return {update,get plan(){return plan},draft(symbol){
+    const value=drafts.get(symbol);
+    return value?{...value}:null;
+  }};
 }

@@ -159,7 +159,8 @@ const RatingsStructure=(()=>{
     let enabled=false,eth=false,n=16,snapshot=null,offset=0,failed=false,request=null,timer;
     let lastView=null,guard=null,attemptedAt=0;
     const now=()=>Date.now()+offset;
-    const visible=()=>enabled&&eth&&!document.hidden;
+    let listener=null;
+    const visible=()=>(enabled||listener!==null)&&eth&&!document.hidden;
     function set(id,str){const el=$(id);if(el.textContent!==str)el.textContent=str}
     function plot(){
       const {points,trend,delta,reset}=history(snapshot,n);
@@ -275,7 +276,7 @@ const RatingsStructure=(()=>{
       }catch{if(request===ctrl)failed=true}
       finally{
         clearTimeout(timeout);
-        if(request===ctrl){request=null;attemptedAt=now();redraw();schedule()}
+        if(request===ctrl){request=null;attemptedAt=now();redraw();schedule();listener?.()}
       }
     }
     function sync(){
@@ -294,7 +295,16 @@ const RatingsStructure=(()=>{
     toggle.onclick=()=>{enabled=!enabled;sync();redraw()};
     for(const id of periods)$('ms'+id).onclick=()=>{n=id;redraw()};
     document.addEventListener('visibilitychange',()=>{sync();if(visible())redraw()});
-    return {setPair,present,line,tag};
+    // Both views use one verified snapshot and one refresh timer.
+    function observe(fn){
+      if(listener===fn)return;
+      listener=fn;sync();
+    }
+    function readSnapshot(chart){
+      const warning=issue(snapshot,now(),chart,failed);
+      return warning?{warning}:{snapshot};
+    }
+    return {setPair,present,line,tag,observe,readSnapshot};
   }
   return {create,valid,issue,describe,relation,line,tag,history,candle,movement};
 })();

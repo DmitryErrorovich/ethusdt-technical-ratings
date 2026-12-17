@@ -246,6 +246,6 @@ const ReviewData=((stats,tr)=>{
       first:prior.length?m.b[prior[0].start].t:null,last:prior.length?m.b[prior.at(-1).start].t:null,
       groups:groups.map(stats.metrics)};
   }
-  return {context,review,targetSummary,targetForEntry,targetFromArchive,entryPrice,defaultTarget,entryZones,afterEntry,alignment,dailyRatingSeries};
+  return {context,closedRating,review,targetSummary,targetForEntry,targetFromArchive,entryPrice,defaultTarget,entryZones,afterEntry,alignment,dailyRatingSeries};
 })(typeof module==='undefined'?EntryStats:require('./entry-stats.js'),typeof module==='undefined'?TR:require('./core.js'));
 if(typeof module!=='undefined')module.exports=ReviewData;

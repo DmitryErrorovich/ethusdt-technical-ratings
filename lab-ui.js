@@ -225,5 +225,16 @@ function createRiskPanel(){
   $('labLast').onclick=()=>{selected=0;age=null;update()};
   slider.oninput=()=>{if(active){age=Number(slider.value);display()}};
   $('labFollow').onclick=()=>{if(active){age=null;display()}};
-  return {update};
+  // Read-only scenario for the inspector. Never select a lab entry, save
+  // a forecast, settle the journal or overwrite the lab's own request.
+  async function preview(t,d,fill,end,signal,previous){
+    if(Date.now()<retryAt)throw Error();
+    const start=t-1441*minute;
+    const usable=cache[0]?.t===start&&cache.at(-1)?.t>=end;
+    const prefix=previous?.[0]?.t===start&&previous.at(-1)?.t<end?previous.slice(0,-1):[];
+    const bars=usable?cache:prefix.concat(await load(start+prefix.length*minute,end,signal));
+    if(signal.aborted||bars[1441]?.o!==Math.round(fill*100))throw Error();
+    return {bars,forecast:RiskLab.predict(bars,t,d,end)};
+  }
+  return {update,preview};
 }

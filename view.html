@@ -189,6 +189,7 @@ details{margin-top:16px;line-height:1.65}summary{cursor:pointer;width:fit-conten
  .reviewTabs{grid-template-columns:1fr 1.25fr 1.55fr 1fr}
 }
 /* LAB_CSS */
+/* SITUATION_CSS */
 </style>
 </head>
 <body><main id="viewer">
@@ -295,6 +296,7 @@ details{margin-top:16px;line-height:1.65}summary{cursor:pointer;width:fit-conten
     </div>
     <div class="reviewTabs" role="tablist" aria-label="Разделы разбора сигнала">
       <button id="reviewOverview" role="tab" aria-selected="true" aria-controls="overviewPane">Обзор</button>
+      <button id="reviewSituation" role="tab" aria-selected="false" aria-controls="situationPane" tabindex="-1">Оценка ситуации</button>
       <button id="reviewAfter" role="tab" aria-selected="false" aria-controls="afterPane" tabindex="-1">После входа</button>
       <button id="reviewAlignment" role="tab" aria-selected="false" aria-controls="alignmentPane" tabindex="-1">Таймфреймы</button>
       <button id="reviewDeals" role="tab" aria-selected="false" aria-controls="reviewHistory" tabindex="-1">Сделки</button>
@@ -325,6 +327,7 @@ details{margin-top:16px;line-height:1.65}summary{cursor:pointer;width:fit-conten
         <p>Нажми на стрелку входа на графике или выбери вход кнопками ← →.</p>
       </details>
     </section>
+    <!-- SITUATION -->
     <section id="afterPane" role="tabpanel" aria-labelledby="reviewAfter" tabindex="0" hidden>
       <section id="afterPanel" aria-label="Достижение цели после входа" hidden>
         <div class="statsHead">

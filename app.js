@@ -219,7 +219,7 @@ $('levels').onclick=()=>{
 const structure=hosted && typeof RatingsStructure!=='undefined' ? RatingsStructure.create(draw) : null;
 const lab=createRiskPanel();
 const review=createReview(()=>touchPanel.update());
-const touchPanel=createTouchPanel(review.archiveSeries,review.getArchive);
+const touchPanel=createTouchPanel(review.archiveSeries,review.getArchive,review.planEdited);
 const pctText=p=>p==null?'—':signed(p,2)+'%';
 function compareEntries(){
   comparison=null;

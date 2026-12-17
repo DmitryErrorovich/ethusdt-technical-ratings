@@ -38,7 +38,7 @@ const SignalNow=((touch,stats)=>{
     return at===exit.t?'open':'unknown';
   }
 
-  function compare({signal,quote,at,target,stop,hours,model,step,sources}){
+  function compare({signal,quote,at,target,stop,hours,model,step,sources,observeDelayed}){
     if(!model||!signal||signal.reason||!(signal.entryAt<=at)||
        ![quote,target,stop,signal.open].every(x=>Number.isFinite(x)&&x>0)||
        !Number.isInteger(hours)||hours<1||hours>168||
@@ -86,7 +86,10 @@ const SignalNow=((touch,stats)=>{
       const similar=Math.abs(then-move)<=tolerance+1e-10;
       if(state==='unknown'){if(similar)uncertain++;continue}
       alive++;
-      if(similar)record(delayed,later,anchor);
+      if(similar){
+        record(delayed,later,anchor);
+        if(observeDelayed)observeDelayed(later.bars,anchor);
+      }
     }
     return {age,move,immediate,delayed,alive,uncertain,tolerance,first,last};
   }

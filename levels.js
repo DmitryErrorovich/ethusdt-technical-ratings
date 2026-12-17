@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 'use strict';
-function priceZones(bars,lastClosed,reference,tick){
+function priceZones(bars,lastClosed,reference,tick,limit=1){
   const start=Math.max(0,lastClosed-299),radius=3;
   const zones=[];
   for(const side of ['support','resistance']){
@@ -30,8 +30,8 @@ function priceZones(bars,lastClosed,reference,tick){
       }
       first=next;
     }
-    const nearest=support?candidates.at(-1):candidates[0];
-    if(nearest)zones.push(nearest);
+    if(support)candidates.reverse();
+    zones.push(...candidates.slice(0,limit));
   }
   return zones;
 }

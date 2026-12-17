@@ -1,0 +1,111 @@
+<section id="situationPane" role="tabpanel" aria-labelledby="reviewSituation" tabindex="0" hidden>
+  <div class="siHeading">
+    <strong id="siState"></strong><small id="siTime"></small>
+  </div>
+  <div id="siContent">
+    <div class="siReplay" id="siReplay" hidden>
+      <label for="siStep">Момент оценки</label>
+      <input id="siStep" type="range" min="0" max="1" value="0">
+      <button id="siLive" type="button">Сейчас</button>
+    </div>
+    <div class="siStrip">
+      <div><small id="siPriceLabel">Цена · USDT</small><b id="siPrice"></b></div>
+      <div><small>По сигналу</small><b id="siMove"></b></div>
+      <div><small>Макс. по сигналу</small><b id="siPeak"></b></div>
+      <div><small>Откат от экстремума</small><b id="siPullback"></b></div>
+      <div><small>Макс. против</small><b id="siWorst"></b></div>
+    </div>
+    <div class="siInsights siSplit">
+      <div><h3 id="siFor"></h3><ul id="siSupport"></ul></div>
+      <div><h3>Факторы риска</h3><ul id="siRisks"></ul></div>
+    </div>
+    <div class="siSplit">
+      <section class="siBox">
+        <div class="siHeading"><h3 id="siPlanTitle">Если войти сейчас</h3><small>USDT</small></div>
+        <div class="siInputs">
+          <label>Цель<input id="siGoal" inputmode="decimal" autocomplete="off" aria-label="Цель сценария в USDT"></label>
+          <label>Стоп<input id="siStop" inputmode="decimal" autocomplete="off" aria-label="Стоп сценария в USDT"></label>
+          <label>Срок<select id="siHours" aria-label="Срок сценария">
+            <option value="3">3 ч</option><option value="6">6 ч</option><option value="12">12 ч</option>
+            <option value="24">24 ч</option><option value="48">2 д</option><option value="72">3 д</option><option value="168">7 д</option>
+          </select></label>
+        </div>
+        <div class="siBtns">
+          <button id="siSymmetric" title="Пример с равными расстояниями от цены оценки. Меняет только сценарий этой вкладки.">Равные уровни</button>
+          <button id="siReset">Из обзора</button>
+          <button id="siImport" hidden>Из «Цель и стоп»</button>
+        </div>
+        <small id="siOrigin"></small>
+        <p id="siAlert" role="status" hidden></p>
+        <table class="siTable" aria-label="Сравнение одинаковых цен цели и стопа">
+          <thead><tr><th>От цены</th><th>Вход</th><th id="siThen">Сейчас</th></tr></thead>
+          <tbody id="siComparison"></tbody>
+        </table>
+        <div id="siProgress"><div class="siHeading"><small>Путь к цели</small><strong id="siPart"></strong></div>
+          <div class="siTrack"><i id="siFill"></i></div></div>
+        <small id="siStrategy"></small>
+      </section>
+      <section class="siBox">
+        <div class="siHeading"><h3>Исторические аналоги</h3><span class="siChip" id="siCount"></span></div>
+        <small id="siAnalogLabel"></small>
+        <div id="siAnalogData" hidden>
+          <div id="siDistribution" class="siTrack" aria-hidden="true"></div>
+          <div id="siOutcomes"></div>
+          <div class="siHeading siAmp"><strong>Движение в любую сторону</strong>
+            <label>± <input id="siAmplitude" aria-label="Амплитуда в процентах" inputmode="decimal" autocomplete="off"> %</label>
+          </div>
+          <strong id="siAmplitudeRate"></strong>
+        </div>
+        <small id="siBasis"></small>
+        <small id="siImmediate" hidden></small>
+        <small id="siModelLimit"></small>
+        <small id="siOriginal" hidden></small>
+        <details><summary>Как выбраны аналоги</summary>
+          <p>Та же пара, интервал, группа и сторона. Прошлая позиция ещё открыта через столько же времени с округлением вниз до 15 минут. Движение от входа отличается не более чем на 0,5 п.п. Уровни, структура и объём не служат фильтрами.</p>
+          <p>В сравнении «Сразу по сигналу» эти же цены пересчитаны относительно исходного входа. Учитываются полные периоды после всех прежних входов того же направления, без отбора по возрасту и движению.</p>
+          <p>Расстояния до цели и стопа в процентах перенесены на цену каждого аналога. Срок отсчитывается заново, даже если стратегия выйдет раньше. Амплитуда учитывает весь срок. В выборке только полные окна до исходного сигнала. Историческая частота не гарантирует результат.</p>
+        </details>
+      </section>
+    </div>
+    <section id="siForecast" class="siBox" hidden>
+      <div class="siHeading"><h3>Активность ETH · модель F</h3><span class="siChip">Эксперимент</span></div>
+      <p id="siForecastNote"></p>
+      <div class="siForecastValues" id="siForecastValues" hidden>
+        <div><small>Движение ≥ 1%</small><b id="siAny"></b></div>
+        <div><small>Внутри ±1%</small><b id="siQuiet"></b></div>
+        <div><small>Снимок · горизонт 6 ч</small><strong id="siModelTime"></strong></div>
+      </div>
+      <details><summary>Как модель различала активность в прошлом</summary>
+        <p>Проверка Stage 13F на 223 часовых сигналах ETH, каждый оценён через 30 минут. При прогнозе выше 60% цена прошла 1% в любую сторону за 6 часов в 138 случаях из 181 (76,2%). При прогнозе до 60% включительно — в 16 из 42 (38,1%). Средние оценки модели составляли 82,3% и 49,6%.</p>
+        <p>В первой группе цель была первой 64 раза, стоп — 74. Это иллюстрация на изученной истории до декабря 2026 года. Для другого возраста сигнала частоты могут отличаться.</p>
+      </details>
+    </section>
+    <div class="siSplit">
+      <section class="siBox">
+        <div class="siHeading"><h3>Рыночный контекст</h3><small id="siContextTime"></small></div>
+        <table class="siTable" aria-label="Направление и коррекция">
+          <thead><tr><th>Период</th><th>Рейтинг</th><th>Структура</th><th>Откат</th></tr></thead>
+          <tbody id="siFrames"></tbody>
+        </table>
+        <small id="siContextNote"></small>
+        <div id="siGuard" hidden>
+          <div class="siHeading"><strong>Граница 4 ч</strong><strong id="siGuardPrice"></strong></div>
+          <small id="siGuardMove"></small><small id="siGuardInfo"></small>
+        </div>
+      </section>
+      <section class="siBox">
+        <div class="siHeading"><h3>Импульс и уровни</h3><small id="siTf"></small></div>
+        <div id="siPulse"></div>
+        <div id="siZones"></div>
+        <small id="siZonesNote"></small>
+      </section>
+    </div>
+    <details><summary>Что означают показатели</summary>
+      <p>Изменение и максимумы отсчитываются от цены входа с учётом стороны сигнала. Откат измеряется от самой выгодной цены к цене оценки. В таблице структуры показана доля отката от всего движения Market Intelligence. Защитная граница и стоп стратегии рассчитываются отдельно.</p>
+      <p>Кнопка «± от цены» даёт пример с равными расстояниями и новым сроком (15 мин — 0,5% за 3 ч, 1 ч — 1% за 6 ч, 4 ч — 2% за 12 ч). Цены округляются до шага биржи.</p>
+      <p>В сравнении цен цель и стоп зафиксированы в USDT. Отношение потенциала к риску рассчитано без комиссий, funding и проскальзывания. Для новой цели путь может быть отрицательным или превышать 100%. Настройки этого сценария не меняют стратегию, «Обзор» и уведомления.</p>
+      <p>Рейтинг учитывает последнюю закрытую свечу каждого периода. День считается по UTC. Темп сравнивает два последних изменения цены закрытия за 15 минут. Объём последней закрытой свечи выбранного интервала сравнивается со средним за 20 предыдущих. Дистанция до зоны считается до её ближнего края.</p>
+      <p>Модель F работает отдельно для ETH, 1 ч, «Все индикаторы» с шагом 15 минут в первые 6 часов. Её уровни ±1% и горизонт 6 часов постоянны. Изменение полей сценария не меняет прогноз модели. Активность не показывает вероятность прибыльного входа.</p>
+    </details>
+  </div>
+</section>

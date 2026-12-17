@@ -1,0 +1,78 @@
+.reviewTabs{grid-template-columns:1fr 1.55fr 1.2fr 1.35fr 1fr}
+.reviewTabs button{padding-inline:4px}
+#situationPane{--wash:#141f30;--muted:#a9bad3;--hi:#c1baff}
+#situationPane small,#situationPane label{color:var(--muted);font-size:12px}
+#situationPane small{display:block;line-height:1.45}
+.siHeading,.siReplay,.siBtns,.siRow{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap}
+.siHeading,.siRow{justify-content:space-between}
+.siHeading strong{font-weight:600}
+.siReplay{margin:8px 0;font-size:12px}
+.siReplay input{flex:1;min-width:80px;accent-color:var(--sel)}
+.siStrip,.siForecastValues{display:grid;grid-template-columns:1.05fr .85fr 1fr 1.2fr 1fr;gap:10px;padding:13px 15px;border-radius:10px;background:linear-gradient(105deg,#252c4c,#172339);margin-top:11px}
+.siStrip>div{display:flex;flex-direction:column;justify-content:space-between}
+.siStrip b,.siForecastValues b{display:block;font-weight:600;font-size:clamp(16px,2vw,21px);letter-spacing:-.4px;margin-top:3px}
+.siSplit{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}
+.siInsights>div{padding:1px 12px}
+.siInsights h3{color:var(--exit)}
+.siInsights>div:first-child h3{color:var(--buy)}
+.siInsights ul{padding-left:16px;margin:5px 0 0;color:#d9e3f2;font-size:13px}
+.siInsights li+li{margin-top:3px}
+.siInsights li::marker{color:var(--exit)}
+.siInsights>div:first-child li::marker{color:var(--buy)}
+.siBox{min-width:0;background:var(--wash);border:1px solid var(--line);border-radius:11px;padding:13px 15px}
+.siChip{font-size:11px;background:#282f50;color:#d1cbff;border-radius:6px;padding:3px 7px;font-weight:600}
+.siInputs{display:grid;grid-template-columns:1fr 1fr .75fr;gap:8px;margin:8px 0}
+.siInputs>*{min-width:0}
+#situationPane .siInputs :is(input,select),#siAmplitude{appearance:auto;width:100%;border:1px solid #394966;border-radius:6px;font:inherit;font-size:14px;color:var(--ink);background:#0e1726;padding:6px 8px;display:block;margin:3px 0 0;min-width:0;height:35px}
+#situationPane input:focus-visible{outline:2px solid var(--sel)}
+#situationPane button{font-size:12px;color:var(--hi);padding:4px 8px;background:#1f2941}
+.siBtns{margin-bottom:6px;gap:6px}
+#siAlert{color:var(--exit)}
+.siTable{width:100%;border-collapse:collapse;font-size:13px;margin:9px 0}
+.siTable th,.siTable td{padding:6px 0;text-align:right;font-weight:500;line-height:1.4;border-bottom:1px solid var(--line)}
+.siTable th:first-child{text-align:left}
+.siTable thead th{color:var(--muted);font-weight:400;font-size:12px}
+#siComparison tr:last-child td{font-weight:650;font-size:16px}
+.siTrack{display:flex;height:6px;background:#344258;border-radius:5px;overflow:hidden;margin:5px 0 9px}
+.siTrack i{background:var(--sel)}
+#siDistribution{height:9px;margin:14px 0 7px}
+.siRow{padding:6px 0;gap:4px 8px;border-bottom:1px solid var(--line)}
+.siRow strong{font-weight:550;text-align:right}
+.siRow i{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:7px}
+#siAnalogLabel,#siBasis,#siZonesNote,#siContextNote,#siGuard,#siGuardInfo,#siGuardMove{margin-top:7px}
+.siAmp{margin:12px 0 6px}
+#siAmplitude{display:inline;width:56px;text-align:right;height:30px;margin:0}
+#siAmplitudeRate{font-size:16px;color:#c6c1ff}
+.siForecastValues{grid-template-columns:1fr 1fr 2fr;align-items:center;background:transparent;padding:0}
+.siForecastValues strong{display:block;margin-top:4px}
+#siOriginal{margin-top:9px;padding-top:8px;border-top:1px solid var(--line)}
+#siImmediate,#siModelLimit:not(:empty){margin-top:6px}
+#siGuard{padding-top:8px;border-top:1px solid var(--line)}
+#siGuardPrice{color:var(--exit)}
+#siZones{margin-top:6px}
+@media(max-width:800px){
+ .siSplit{grid-template-columns:minmax(0,1fr);gap:9px}
+ .siStrip{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .siStrip>div:first-child{grid-column:span 2}
+ .siForecastValues{grid-template-columns:1fr 1fr}
+ .siForecastValues>div:last-child{grid-column:1/-1}
+}
+@media(max-width:640px){
+ .reviewTabs{grid-template-columns:repeat(6,minmax(0,1fr));row-gap:2px}
+ .reviewTabs button{grid-column:span 2;padding-inline:0;white-space:normal;overflow-wrap:anywhere}
+ .reviewTabs button:nth-child(-n+2){grid-column:span 3}
+ .siBox,.siStrip{padding:10px}
+ .siStrip{gap:7px}
+ .siInsights>div{padding-inline:4px}
+ .siTable,.siRow{font-size:12px}
+ #situationPane .siInputs :is(input,select),#siAmplitude{font-size:16px;padding:4px;height:40px}
+ #siStep{min-height:32px}
+ .siInputs{gap:4px}
+}
+@media(max-width:380px){
+ .siStrip{grid-template-columns:1fr 1fr}
+ .siTable td{overflow-wrap:anywhere}
+ #siFrames{font-size:11px}
+ .siTable th{font-size:11px}
+ .siTable{border-spacing:2px}
+}

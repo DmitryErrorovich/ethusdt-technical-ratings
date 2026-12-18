@@ -76,3 +76,32 @@
  .siTable th{font-size:11px}
  .siTable{border-spacing:2px}
 }
+/* Scenario details and optional 4h context are confined to the review pane. */
+#situationPane #siRoom{margin:8px 0;padding:7px 10px;border-left:2px solid #8784d5;background:#1a253c;color:#dbe5f6;line-height:1.55;border-radius:0 6px 6px 0}
+#situationPane #siCosts .siInputs{grid-template-columns:repeat(2,minmax(0,1fr))}
+#situationPane #siNetCaption{color:#d8e5f7}
+#situationPane #siCostHint{color:var(--exit)}
+#situationPane #siCosts input[aria-invalid=true]{border-color:var(--exit)}
+#situationPane #siBreak{padding:10px 15px;margin-block:12px;line-height:1.5}
+#situationPane #siBreak summary{width:100%;padding:2px 0;cursor:pointer}
+#situationPane summary:focus-visible{outline:2px solid var(--sel);outline-offset:3px}
+#situationPane #siBreak strong{font-weight:600}
+#situationPane #siBreakSide{color:#bdcfe9;font-size:12px;margin-left:6px}
+#situationPane #siBreakBrief{display:block;color:var(--ink);margin:3px 0 0 16px}
+#situationPane #siBreak[open] summary{margin-bottom:9px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+#situationPane .siPathStats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding-top:10px}
+#situationPane .siPathStats strong{font-size:17px}
+#situationPane .siPathStats>div:nth-child(2){text-align:center}
+#situationPane .siPathStats>div:last-child{text-align:right}
+#situationPane #siWalkPlot{background:#101a2b;margin:8px 0 5px;border-radius:6px}
+#situationPane #siWalkPlot svg{width:100%;height:88px;display:block}
+#situationPane #siWalkPlot path{vector-effect:non-scaling-stroke}
+#situationPane #siWalkLegend small:last-child{color:var(--exit)}
+#situationPane #siBreakRef{margin-top:8px}
+@media(max-width:640px){
+ #situationPane #siBreak{padding:10px}
+ #situationPane #siBreakSide{display:block;margin-left:16px}
+ #situationPane .siPathStats strong{font-size:14px}
+ #situationPane #siBreakMove .siSplit{gap:0}
+ #situationPane #siCosts .siInputs{grid-template-columns:1fr}
+}

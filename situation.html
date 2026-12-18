@@ -43,7 +43,22 @@
         </table>
         <div id="siProgress"><div class="siHeading"><small>Путь к цели</small><strong id="siPart"></strong></div>
           <div class="siTrack"><i id="siFill"></i></div></div>
+        <div id="siRoom" hidden></div>
         <small id="siStrategy"></small>
+        <details id="siCosts">
+          <summary>Учесть расходы <span id="siNetCaption"></span></summary>
+          <small>На каждую сторону сделки, в базисных пунктах. 1 б.п. = 0,01%. Для расчёта заполни оба поля. Можно указать 0.</small>
+          <div class="siInputs">
+            <label>Комиссия, б.п.<input id="siFee" autocomplete="off" inputmode="decimal"></label>
+            <label>Проскальзывание, б.п.<input id="siSlip" autocomplete="off" inputmode="decimal"></label>
+          </div>
+          <small id="siCostHint" role="status"></small>
+          <table class="siTable" id="siCostTable" hidden aria-label="Условный результат с расходами">
+            <thead><tr><th>С расходами</th><th>Вход</th><th id="siCostThen">Сейчас</th></tr></thead>
+            <tbody id="siNet"></tbody>
+          </table>
+          <div class="siHeading"><small>Spot · без плеча и funding</small><button type="button" id="siClearCosts">Очистить расходы</button></div>
+        </details>
       </section>
       <section class="siBox">
         <div class="siHeading"><h3>Исторические аналоги</h3><span class="siChip" id="siCount"></span></div>
@@ -80,6 +95,29 @@
         <p>В первой группе цель была первой 64 раза, стоп — 74. Это иллюстрация на изученной истории до декабря 2026 года. Для другого возраста сигнала частоты могут отличаться.</p>
       </details>
     </section>
+    <details class="siBox" id="siBreak" hidden>
+      <summary><strong>После слома 4 ч</strong> <span id="siBreakSide"></span>
+        <span id="siBreakBrief"></span></summary>
+      <div class="siHeading"><small id="siBreakTime"></small><small id="siBreakEnd"></small></div>
+      <div id="siBreakMove" hidden>
+        <div class="siPathStats">
+          <div><small id="siAnchorLabel">Опора</small><strong id="siAnchor"></strong></div>
+          <div><small id="siPeakLabel"></small><strong id="siBreakPeak"></strong></div>
+          <div><small id="siCloseLabel"></small><strong id="siBreakClose"></strong></div>
+        </div>
+        <div id="siWalkPlot"></div>
+        <div class="siHeading" id="siWalkLegend">
+          <small>Свечи 15 мин · линия закрытий</small><small>Пунктир · опора</small>
+        </div>
+        <div class="siSplit">
+          <div id="siPathLeft"></div>
+          <div id="siPathRight"></div>
+        </div>
+      </div>
+      <p id="siBand"></p>
+      <p id="siReturn"></p>
+      <small id="siBreakRef"></small>
+    </details>
     <div class="siSplit">
       <section class="siBox">
         <div class="siHeading"><h3>Рыночный контекст</h3><small id="siContextTime"></small></div>
@@ -104,6 +142,8 @@
       <p>Изменение и максимумы отсчитываются от цены входа с учётом стороны сигнала. Откат измеряется от самой выгодной цены к цене оценки. В таблице структуры показана доля отката от всего движения Market Intelligence. Защитная граница и стоп стратегии рассчитываются отдельно.</p>
       <p>Кнопка «± от цены» даёт пример с равными расстояниями и новым сроком (15 мин — 0,5% за 3 ч, 1 ч — 1% за 6 ч, 4 ч — 2% за 12 ч). Цены округляются до шага биржи.</p>
       <p>В сравнении цен цель и стоп зафиксированы в USDT. Отношение потенциала к риску рассчитано без комиссий, funding и проскальзывания. Для новой цели путь может быть отрицательным или превышать 100%. Настройки этого сценария не меняют стратегию, «Обзор» и уведомления.</p>
+      <p>Под таблицей показана часть пути до цели за лучшей ценой с момента входа. На текущем графике учитывается и незакрытая свеча. В истории учитываются только предыдущие свечи и цена открытия на ползунке. Факт касания выбранной цены не означает закрытие сделки. Расчёт с расходами учитывает комиссию и неблагоприятное проскальзывание дважды, при входе и выходе.</p>
+      <p>Блок «После слома 4 ч» доступен на сайте для ETH в течение 12 часов после подтверждения слома закрытием 4 ч. Прежняя граница определяет сторону слома. Путь цены измерен от открытия через 15 минут после слома и только по завершённым свечам Spot. Время указано по часам устройства. Возврат в полосу опоры и подход к прежней границе считаются отдельно.</p>
       <p>Рейтинг учитывает последнюю закрытую свечу каждого периода. День считается по UTC. Темп сравнивает два последних изменения цены закрытия за 15 минут. Объём последней закрытой свечи выбранного интервала сравнивается со средним за 20 предыдущих. Дистанция до зоны считается до её ближнего края.</p>
       <p>Модель F работает отдельно для ETH, 1 ч, «Все индикаторы» с шагом 15 минут в первые 6 часов. Её уровни ±1% и горизонт 6 часов постоянны. Изменение полей сценария не меняет прогноз модели. Активность не показывает вероятность прибыльного входа.</p>
     </details>

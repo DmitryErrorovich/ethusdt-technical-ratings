@@ -86,3 +86,113 @@ test('amplitudes use full matched windows, including candles after a hypothetica
   const a=[],base=compare(params),res=compare({...params,observeDelayed:(rows,price)=>a.push(S.amplitude(rows,price))});
   assert.deepEqual(res,base);assert.equal(res.delayed.target,1);assert.deepEqual(a,[10]);
 });
+
+const Path=require('./situation-path.js');
+function pathData(k=9,d=-1){
+  const asOf=t+k*q,symbol='ETHUSDT',close=100000;
+  const event={t,stream:'strict:16',type:'native_break_confirmed',price:close-d*900,close,d:-d};
+  const quarter=Array.from({length:k+1},(_,i)=>({t:t+(i-1)*q,o:1000,c:1000,h:1000.5,l:999.5}));
+  return {symbol,step:.01,at:asOf+90000,source:'SPOT',live:true,verified:true,quarter,
+    snapshot:{symbol,version:'mi-stage10-v1',asOf,prices:Array(672).fill(close),journal:[event]}};
+}
+function alterChart(x,i,patch){
+  Object.assign(x.quarter[i],patch);
+  x.snapshot.prices[672-x.quarter.length+i]=Math.round(x.quarter[i].c*100);
+  return x;
+}
+test('path follows the broken level, not the retired side, and requires exact agreement with chart',()=>{
+  for(const d of [1,-1]){
+    const x=pathData(9,d);
+    const safe=structuredClone(x);
+    assert.equal(Path.spot(x).d,d);assert.deepEqual(x,safe);
+    for(const patch of [{symbol:'BTCUSDT'},{step:.1},{source:'USD-M'},{live:false},{verified:false},
+      {at:x.snapshot.asOf-1},{at:x.snapshot.asOf+q},{snapshot:null},{quarter:[]}]){
+      assert.equal(Path.spot({...x,...patch}),null)
+    }
+    for(const patch of [{stream:'strict:4'},{type:'wick_cross'},{d},{close:99999},{price:100000},{t:t+q}]){
+      const y=structuredClone(x);Object.assign(y.snapshot.journal[0],patch);assert.equal(Path.spot(y),null)
+    }
+    for(const mutate of [s=>s.snapshot.journal.push({...s.snapshot.journal[0]}),s=>s.snapshot.prices.pop(),
+      s=>s.quarter[2].c+=.01,s=>s.quarter[8].l=1001,s=>s.quarter[5].l=999.113,
+      s=>s.quarter.splice(3,1),s=>s.snapshot.journal=[]]){
+      const y=structuredClone(x);mutate(y);assert.equal(Path.spot(y),null)
+    }
+  }
+});
+test('excludes the first quarter and the next open, keeps age through a tie, freezes first eight closes',()=>{
+  for(const k of [0,1,2,8,9,10,47]){
+    const x=pathData(k);
+    if(k>0)alterChart(x,1,{l:900});
+    if(k>1)alterChart(x,2,{l:997.5,c:997.5});
+    if(k>2)alterChart(x,3,{l:997.5});
+    if(k>9)alterChart(x,10,{l:991,c:991});
+    x.quarter.push({get t(){throw Error('next open')}});
+    const p=Path.spot(x);
+    assert.equal(p.band,k>=9?'stayed':'pending');
+    if(k<2)assert.equal(p.move,null);
+    else{
+      assert.equal(p.move.peak,k>=10?99100:99750);
+      assert.equal(p.move.ageMin,15*(k-(k>=10?10:2)));
+    }
+  }
+  const b=pathData(9,1);
+  alterChart(b,5,{h:1003});assert.equal(Path.spot(b).band,'stayed');
+  alterChart(b,5,{c:1002.51});assert.equal(Path.spot(b).band,'returned');
+  alterChart(b,9,{l:997,c:997.49});assert.equal(Path.spot(b).band,'outside');
+  const flat=pathData(2,1);alterChart(flat,2,{h:1000,c:999.5});
+  const m=Path.spot(flat).move;
+  assert.equal(m.ageMin,null);assert.equal(m.maxPct,0);assert.ok(m.givebackPp>m.maxPct);
+});
+test('only the last 4h break starts a new clock, expiry is exclusive',()=>{
+  assert.equal(Path.spot(pathData(48)),null);
+  const x=pathData(32);x.snapshot.journal.unshift({...x.snapshot.journal[0],t:t+16*q,d:-1,price:99300});
+  const a=Path.spot(x);
+  assert.equal(a.t,t+16*q);assert.equal(a.d,1);assert.equal(a.deadline,t+64*q);
+  assert.equal(a.move.bars.length,15);
+  x.snapshot.frames={16:{confirmed:{t:t+32*q,close_breach:1}}};
+  assert.equal(Path.spot(x),null);
+  x.snapshot.frames[16].confirmed={t:t+32*q,promotion:1,close_breach:0};
+  assert.equal(Path.spot(x).t,a.t);
+});
+test('first return to the former guard needs a later close, respects cancellation and a four-hour limit',()=>{
+  for(const d of [1,-1]){
+    const x=pathData(1,d);
+    const guard=x.snapshot.journal[0].price/100;
+    alterChart(x,1,{l:Math.min(guard,999),h:Math.max(guard,1001),c:1000-d});
+    assert.equal(Path.spot(x).test.approach,1);assert.equal(Path.spot(x).test.confirm,0);
+    const y=pathData(4,d);
+    alterChart(y,1,{...x.quarter[1]});
+    assert.equal(Path.spot(y).test.confirm,2);
+    for(const i of [1,2])alterChart(y,i,{l:Math.min(guard,999),h:Math.max(guard,1001),c:guard});
+    const result=Path.spot(y).test;
+    assert.equal(result.cancelled,true);assert.equal(result.approach,1);assert.equal(result.confirm,0);
+    const z=pathData(19,d);
+    alterChart(z,17,{l:Math.min(guard,999),h:Math.max(guard,1001)});
+    assert.equal(Path.spot(z).test.approach,0);
+  }
+});
+test('target beyond, exactly at, and within the known extreme, including an intrabar quote',()=>{
+  for(const d of [1,-1]){
+    assert.equal(Path.room(d,100,100+d*3,100+d*2).extra,1);
+    assert.equal(Path.room(d,100,100+d*2,100+d*2).relation,'at');
+    assert.equal(Path.room(d,100,100+d,100+d*2).relation,'inside');
+    assert.equal(Path.room(d,100,100+d,100-d).relation,'live');
+    assert.equal(Path.room(d,100,100,100+d),null);
+    assert.equal(Path.room(d,100,NaN,100+d),null);
+  }
+  assert.equal(Path.cents(100.001),null);assert.equal(Path.cents(1738.39),173839);
+});
+test('explicit two-sided execution costs never modify the original geometry',()=>{
+  for(const d of [1,-1]){
+    const p=2000,g=p+20*d,s=p-20*d;
+    assert.deepEqual(Path.net(d,p,g,s,0,0),{tp:1,sl:-1,ratio:1});
+    for(const f of [-1,10000,null,undefined,NaN,Infinity])assert.equal(Path.net(d,p,g,s,f,0),null);
+    assert.equal(Path.net(d,g,g,s,0,0),null);assert.equal(Path.net(d,s,g,s,0,0),null);
+    assert.equal(Path.net(d,p,p+.01*d,s,5,5).ratio,null);
+    const v=Path.net(d,p,g,s,5,2);
+    assert.ok(v.tp>0&&v.tp<1&&v.sl< -1&&v.ratio<1);
+    assert.equal(S.geometry(p,d,g,s).ratio,1);
+    const i=p*(1+d*.0002),o=g*(1-d*.0002);
+    assert.ok(Math.abs((v.tp/100+1)*i-(i+d*(o-i)-.0005*(i+o)))<1e-10);
+  }
+});

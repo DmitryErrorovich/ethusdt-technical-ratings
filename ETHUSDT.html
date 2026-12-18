@@ -308,6 +308,35 @@ details{margin-top:16px;line-height:1.65}summary{cursor:pointer;width:fit-conten
  .siTable th{font-size:11px}
  .siTable{border-spacing:2px}
 }
+/* Scenario details and optional 4h context are confined to the review pane. */
+#situationPane #siRoom{margin:8px 0;padding:7px 10px;border-left:2px solid #8784d5;background:#1a253c;color:#dbe5f6;line-height:1.55;border-radius:0 6px 6px 0}
+#situationPane #siCosts .siInputs{grid-template-columns:repeat(2,minmax(0,1fr))}
+#situationPane #siNetCaption{color:#d8e5f7}
+#situationPane #siCostHint{color:var(--exit)}
+#situationPane #siCosts input[aria-invalid=true]{border-color:var(--exit)}
+#situationPane #siBreak{padding:10px 15px;margin-block:12px;line-height:1.5}
+#situationPane #siBreak summary{width:100%;padding:2px 0;cursor:pointer}
+#situationPane summary:focus-visible{outline:2px solid var(--sel);outline-offset:3px}
+#situationPane #siBreak strong{font-weight:600}
+#situationPane #siBreakSide{color:#bdcfe9;font-size:12px;margin-left:6px}
+#situationPane #siBreakBrief{display:block;color:var(--ink);margin:3px 0 0 16px}
+#situationPane #siBreak[open] summary{margin-bottom:9px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+#situationPane .siPathStats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding-top:10px}
+#situationPane .siPathStats strong{font-size:17px}
+#situationPane .siPathStats>div:nth-child(2){text-align:center}
+#situationPane .siPathStats>div:last-child{text-align:right}
+#situationPane #siWalkPlot{background:#101a2b;margin:8px 0 5px;border-radius:6px}
+#situationPane #siWalkPlot svg{width:100%;height:88px;display:block}
+#situationPane #siWalkPlot path{vector-effect:non-scaling-stroke}
+#situationPane #siWalkLegend small:last-child{color:var(--exit)}
+#situationPane #siBreakRef{margin-top:8px}
+@media(max-width:640px){
+ #situationPane #siBreak{padding:10px}
+ #situationPane #siBreakSide{display:block;margin-left:16px}
+ #situationPane .siPathStats strong{font-size:14px}
+ #situationPane #siBreakMove .siSplit{gap:0}
+ #situationPane #siCosts .siInputs{grid-template-columns:1fr}
+}
 
 </style>
 </head>
@@ -543,7 +572,22 @@ details{margin-top:16px;line-height:1.65}summary{cursor:pointer;width:fit-conten
         </table>
         <div id="siProgress"><div class="siHeading"><small>Путь к цели</small><strong id="siPart"></strong></div>
           <div class="siTrack"><i id="siFill"></i></div></div>
+        <div id="siRoom" hidden></div>
         <small id="siStrategy"></small>
+        <details id="siCosts">
+          <summary>Учесть расходы <span id="siNetCaption"></span></summary>
+          <small>На каждую сторону сделки, в базисных пунктах. 1 б.п. = 0,01%. Для расчёта заполни оба поля. Можно указать 0.</small>
+          <div class="siInputs">
+            <label>Комиссия, б.п.<input id="siFee" autocomplete="off" inputmode="decimal"></label>
+            <label>Проскальзывание, б.п.<input id="siSlip" autocomplete="off" inputmode="decimal"></label>
+          </div>
+          <small id="siCostHint" role="status"></small>
+          <table class="siTable" id="siCostTable" hidden aria-label="Условный результат с расходами">
+            <thead><tr><th>С расходами</th><th>Вход</th><th id="siCostThen">Сейчас</th></tr></thead>
+            <tbody id="siNet"></tbody>
+          </table>
+          <div class="siHeading"><small>Spot · без плеча и funding</small><button type="button" id="siClearCosts">Очистить расходы</button></div>
+        </details>
       </section>
       <section class="siBox">
         <div class="siHeading"><h3>Исторические аналоги</h3><span class="siChip" id="siCount"></span></div>
@@ -580,6 +624,29 @@ details{margin-top:16px;line-height:1.65}summary{cursor:pointer;width:fit-conten
         <p>В первой группе цель была первой 64 раза, стоп — 74. Это иллюстрация на изученной истории до декабря 2026 года. Для другого возраста сигнала частоты могут отличаться.</p>
       </details>
     </section>
+    <details class="siBox" id="siBreak" hidden>
+      <summary><strong>После слома 4 ч</strong> <span id="siBreakSide"></span>
+        <span id="siBreakBrief"></span></summary>
+      <div class="siHeading"><small id="siBreakTime"></small><small id="siBreakEnd"></small></div>
+      <div id="siBreakMove" hidden>
+        <div class="siPathStats">
+          <div><small id="siAnchorLabel">Опора</small><strong id="siAnchor"></strong></div>
+          <div><small id="siPeakLabel"></small><strong id="siBreakPeak"></strong></div>
+          <div><small id="siCloseLabel"></small><strong id="siBreakClose"></strong></div>
+        </div>
+        <div id="siWalkPlot"></div>
+        <div class="siHeading" id="siWalkLegend">
+          <small>Свечи 15 мин · линия закрытий</small><small>Пунктир · опора</small>
+        </div>
+        <div class="siSplit">
+          <div id="siPathLeft"></div>
+          <div id="siPathRight"></div>
+        </div>
+      </div>
+      <p id="siBand"></p>
+      <p id="siReturn"></p>
+      <small id="siBreakRef"></small>
+    </details>
     <div class="siSplit">
       <section class="siBox">
         <div class="siHeading"><h3>Рыночный контекст</h3><small id="siContextTime"></small></div>
@@ -604,6 +671,8 @@ details{margin-top:16px;line-height:1.65}summary{cursor:pointer;width:fit-conten
       <p>Изменение и максимумы отсчитываются от цены входа с учётом стороны сигнала. Откат измеряется от самой выгодной цены к цене оценки. В таблице структуры показана доля отката от всего движения Market Intelligence. Защитная граница и стоп стратегии рассчитываются отдельно.</p>
       <p>Кнопка «± от цены» даёт пример с равными расстояниями и новым сроком (15 мин — 0,5% за 3 ч, 1 ч — 1% за 6 ч, 4 ч — 2% за 12 ч). Цены округляются до шага биржи.</p>
       <p>В сравнении цен цель и стоп зафиксированы в USDT. Отношение потенциала к риску рассчитано без комиссий, funding и проскальзывания. Для новой цели путь может быть отрицательным или превышать 100%. Настройки этого сценария не меняют стратегию, «Обзор» и уведомления.</p>
+      <p>Под таблицей показана часть пути до цели за лучшей ценой с момента входа. На текущем графике учитывается и незакрытая свеча. В истории учитываются только предыдущие свечи и цена открытия на ползунке. Факт касания выбранной цены не означает закрытие сделки. Расчёт с расходами учитывает комиссию и неблагоприятное проскальзывание дважды, при входе и выходе.</p>
+      <p>Блок «После слома 4 ч» доступен на сайте для ETH в течение 12 часов после подтверждения слома закрытием 4 ч. Прежняя граница определяет сторону слома. Путь цены измерен от открытия через 15 минут после слома и только по завершённым свечам Spot. Время указано по часам устройства. Возврат в полосу опоры и подход к прежней границе считаются отдельно.</p>
       <p>Рейтинг учитывает последнюю закрытую свечу каждого периода. День считается по UTC. Темп сравнивает два последних изменения цены закрытия за 15 минут. Объём последней закрытой свечи выбранного интервала сравнивается со средним за 20 предыдущих. Дистанция до зоны считается до её ближнего края.</p>
       <p>Модель F работает отдельно для ETH, 1 ч, «Все индикаторы» с шагом 15 минут в первые 6 часов. Её уровни ±1% и горизонт 6 часов постоянны. Изменение полей сценария не меняет прогноз модели. Активность не показывает вероятность прибыльного входа.</p>
     </details>
@@ -2835,6 +2904,121 @@ if(typeof module!=='undefined')module.exports=Situation;
 
 // SPDX-License-Identifier: MPL-2.0
 'use strict';
+// Observations only. No strategy, forecast, network, storage or event listeners.
+// Public structure logs use integer cents. Chart prices and user inputs are USDT.
+const SituationPath=(()=>{
+  const Q=900000,H4=16*Q,life=48*Q;
+  const price=n=>Number.isFinite(n)&&n>0;
+  const side=d=>d===1||d===-1;
+  const tick=n=>Number.isSafeInteger(n)&&n>0&&n<=1e10;
+  function cents(n){
+    const c=Math.round(n*100);
+    return price(n)&&tick(c)&&Math.abs(100*n-c)<1e-6?c:null;
+  }
+
+  // How much of the remaining price distance lies beyond a known extreme?
+  // All prices here use the same units. The denominator is today's quote.
+  function room(d,x,target,best){
+    if(!side(d)||![x,target,best].every(price)||d*(target-x)<=0)return null;
+    if(d*(x-best)>0)return {relation:'live'};
+    const gap=d*(target-best);
+    return {relation:gap>0?'beyond':gap===0?'at':'inside',
+      toPeak:100*d*(best-x)/x,extra:100*Math.max(0,gap)/x};
+  }
+  function net(d,z,target,stop,feeBp,slipBp){
+    if(!side(d)||![z,target,stop].every(price)||d*(target-z)<=0||d*(z-stop)<=0||
+       ![feeBp,slipBp].every(v=>Number.isFinite(v)&&v>=0&&v<10000))return null;
+    const i=z*(1+d*slipBp/10000);
+    function result(exit){
+      const o=exit*(1-d*slipBp/10000);
+      return 100*(d*(o-i)-(i+o)*feeBp/10000)/i;
+    }
+    const tp=result(target),sl=result(stop);
+    if(!Number.isFinite(tp)||!Number.isFinite(sl))return null;
+    const r=tp>1e-12&&sl<0?tp/-sl:null;
+    return {tp,sl,ratio:Number.isFinite(r)?r:null};
+  }
+
+  // First approach to the OLD guard, from the break close. One attempt, 4h.
+  function retest(bars,d,g,close){
+    const far=c=>400*d*(c-g)>g;
+    let left=far(close),last=close,approach=0,confirm=0,cancelled=false;
+    for(let i=0;i<Math.min(bars.length,16);i++){
+      const {l,h,c}=bars[i];
+      if(d*(last-g)<=0&&d*(c-g)<=0){cancelled=true;break}
+      if(!approach&&left&&400*d*((d===1?l:h)-g)<=g)approach=i+1;
+      if(approach&&i+1>approach&&far(c)&&d*(c-last)>0&&d*(c-bars[approach-1].c)>0){
+        confirm=i+1;break;
+      }
+      left||=far(c);last=c;
+    }
+    return {approach,confirm,cancelled,windowDone:bars.length>=16};
+  }
+
+  // P is the OPEN 15 minutes after the confirmed break. No in-progress bar.
+  function movement(bars,d){
+    if(!bars.length)return null;
+    const P=bars[0].o,C=bars.at(-1).c;
+    let peak=P,high=P,low=P,last=null;
+    for(const [i,b] of bars.entries()){
+      const extreme=d>0?b.h:b.l;
+      if(d*(extreme-peak)>0){peak=extreme;last=i}
+      high=Math.max(high,b.h);low=Math.min(low,b.l);
+    }
+    return {P,C,peak,high,low,ageMin:last===null?null:15*(bars.length-1-last),
+      stepPct:C===P?0:100*d*(C-P)/P,maxPct:100*Math.abs(peak-P)/P,
+      givebackPp:100*Math.abs(peak-C)/P,spanPct:100*(high-low)/P,bars};
+  }
+  function band(bars){
+    if(bars.length<8)return 'pending';
+    const p=bars[0].o,out=b=>400*Math.abs(b.c-p)>p;
+    return out(bars[7])?'outside':bars.slice(0,7).some(out)?'returned':'stayed';
+  }
+
+  // The host must pass the snapshot accepted by RatingsStructure.readSnapshot.
+  // Never infer a missing event from a new guard, rating or wick.
+  function spot({symbol,source,step,at,live,verified,snapshot:s,quarter}={}){
+    if(symbol!=='ETHUSDT'||source!=='SPOT'||step!==.01||live!==true||verified!==true||
+       s?.symbol!==symbol||s.version!=='mi-stage10-v1'||!Number.isSafeInteger(at)||
+       !Number.isSafeInteger(s.asOf)||s.asOf<=0||s.asOf%Q||s.asOf>at||at-s.asOf>=Q||
+       !Array.isArray(s.prices)||s.prices.length!==672||!Array.isArray(s.journal)||
+       !Array.isArray(quarter))return null;
+    const events=s.journal.filter(e=>e?.stream==='strict:16'&&e.type==='native_break_confirmed');
+    if(!events.length||events.some(e=>!Number.isSafeInteger(e.t)||e.t<=0||e.t%H4||e.t>s.asOf))return null;
+    const latest=events.reduce((a,b)=>a.t>b.t?a:b);
+    const {t,price:g}=latest,deadline=t+life;
+    if(at>=deadline||!tick(g)||events.filter(e=>e.t===t).length!==1)return null;
+    const frame=s.frames?.[16]?.confirmed;
+    if(frame&&((frame.t===t&&!frame.close_breach)||(frame.t>t&&frame.close_breach)))return null;
+    const n=(s.asOf-t)/Q,close=s.prices[671-n],d=Math.sign(close-g);
+    // d on the EVENT denotes the retired structure, not the side of the break.
+    if(!tick(close)||!side(d)||(latest.close!=null&&latest.close!==close)||
+       (latest.d!=null&&latest.d!==-d))return null;
+    // The local series was validated for regular 15m cadence. Check every
+    // overlapping close and the exact opening times before using its H/L.
+    const start=(t-Q-quarter[0]?.t)/Q;
+    if(!Number.isInteger(start)||start<0||start+n>=quarter.length)return null;
+    const bars=[];
+    for(let k=0;k<=n;k++){
+      const b=quarter[start+k];
+      if(!b||b.t!==t+(k-1)*Q)return null;
+      const c=cents(b.c);
+      if(!c||c!==s.prices[671-n+k])return null;
+      if(k===0)continue;
+      const o=cents(b.o),h=cents(b.h),l=cents(b.l);
+      if(!o||!h||!l||l>Math.min(c,o)||h<Math.max(c,o))return null;
+      bars.push({o,h,l,c});
+    }
+    const walk=bars.slice(1);
+    return {t,guard:g,close,d,asOf:s.asOf,deadline,anchorAt:t+Q,
+      move:movement(walk,d),band:band(walk),test:retest(bars,d,g,close)};
+  }
+  return {room,net,spot,cents};
+})();
+if(typeof module!=='undefined'&&module.exports)module.exports=SituationPath;
+
+// SPDX-License-Identifier: MPL-2.0
+'use strict';
 function createSituation({archiveSeries,getArchive,dailySources}){
   const Q=900000,H=4*Q,dayMs=24*H,drafts=new Map();
   const goal=$('siGoal'),stop=$('siStop'),hours=$('siHours'),amp=$('siAmplitude');
@@ -2851,13 +3035,147 @@ function createSituation({archiveSeries,getArchive,dailySources}){
   let selected=null,cursor=null,current=null,point=null,timer;
   let job=null,lastBars=null,forecast=null,retry=0;
   let uiDraft=null;
+  const fee=$('siFee'),slip=$('siSlip');
+  const compare=(title,a,b)=>'<tr><th scope="row">'+title+'</th><td>'+a+'</td><td>'+b+'</td></tr>';
+  const smallPct=x=>x>0&&x<.005?'< 0,01%':pct(x);
+  const signedPct=x=>!Number.isFinite(x)?'—':(x<0?'−':x>0?'+':'')+smallPct(Math.abs(x));
+  const edge=d=>d>0?'максимум':'минимум';
+  const beyond=d=>d>0?'выше':'ниже';
+
+  // These distances are from the strategy entry, including the current quote.
+  function signalRoom(p,target){
+    const {d,price,open,high,low,plan}=p;
+    const best=d>0?high:low;
+    const a=SituationPath.room(d,price,target,best);
+    let note='';
+    if(a&&plan.progress!==null){
+      const name=edge(d),where='с момента входа';
+      if(a.relation==='beyond'){
+        const from=best===open?'цены входа':name+'а с момента входа';
+        const first=a.toPeak>0?'До '+from+' ('+usd(best)+') '+smallPct(a.toPeak)+'. ':
+          (best===open?'Цена на уровне входа. ':'Цена на '+name+'е с момента входа. ');
+        note=first+'За этим уровнем до цели ещё '+smallPct(a.extra)+' от цены оценки.';
+      }else if(a.relation==='inside')note='Для цели не нужно обновлять '+name+' '+where+' ('+usd(best)+').';
+      else if(a.relation==='at')note='Цель совпадает с '+name+'ом '+where+' ('+usd(best)+').';
+    }
+    put('siRoom',note);hideEl('siRoom',!note);
+  }
+  function showCosts(){
+    const a=fee.value.trim(),b=slip.value.trim(),f=TouchStudy.price(a),s=TouchStudy.price(b);
+    const valid=v=>v>=0&&v<10000;
+    const ok=valid(f)&&valid(s);
+    fee.setAttribute('aria-invalid',String(!!a&&!valid(f)));
+    slip.setAttribute('aria-invalid',String(!!b&&!valid(s)));
+    const ready=!!point?.plan&&!!current&&ok;
+    const values=z=>ready?SituationPath.net(point.d,z,point.target,point.risk,f,s):null;
+    const from=values(point?.open),now=values(point?.price);
+    const ratio=r=>Number.isFinite(r?.ratio)?fmt(r.ratio,2)+'×':'—';
+    put('siNetCaption',now?'· '+(now.tp>0?'цель / риск '+ratio(now):'у цели нет прибыли'):'');
+    put('siCostThen',point?.current?'Сейчас':'Снимок');
+    const note=!a&&!b?'':!ok?'Укажи оба значения от 0 до 10 000 б.п. (не включая 10 000).':
+      !now?'Уточни цель и стоп относительно цены оценки.':
+      now.tp<=0?'Расходы поглощают весь выигрыш у цели.':'';
+    put('siCostHint',note);
+    hideEl('siCostTable',!from&&!now);
+    $('siNet').innerHTML=from||now?
+      compare('При цели',signedPct(from?.tp),signedPct(now?.tp))+
+      compare('При стопе',signedPct(from?.sl),signedPct(now?.sl))+
+      compare('Цель / риск',ratio(from),ratio(now)):'';
+  }
+  fee.oninput=slip.oninput=()=>{
+    if(!current)return;
+    Object.assign(uiDraft,{fee:fee.value,slip:slip.value});showCosts();
+  };
+  $('siClearCosts').onclick=()=>{fee.value=slip.value='';fee.oninput()};
+
+  // One short text line while collapsed. Never compare a long target against
+  // a bearish low, or the live price against an unfinished candle's high/low.
+  function marketRoom(f,p){
+    const m=f.move,d=f.d;
+    const status=!m?'Ждём первую закрытую свечу от опоры.':
+      m.ageMin===null?'Экстремум ещё не обновлялся.':
+      (d>0?'Максимум ':'Минимум ')+usd(m.peak/100)+' · '+
+      (m.ageMin?'без обновления '+clockAge(m.ageMin*60000)+'.':'обновлён на последней свече.');
+    let note='';
+    if(p.d!==d)note='Сигнал направлен против слома.';
+    else if(m?.ageMin!=null){
+      const x=SituationPath.cents(p.price),target=SituationPath.cents(p.target);
+      const a=SituationPath.room(d,x,target,m.peak);
+      if(a?.relation==='live')note='Котировка уже за экстремумом закрытых свечей.';
+      if(a?.relation==='inside')note='Для цели новый '+edge(d)+' не требуется.';
+      if(a?.relation==='at')note='Цель совпадает с этим экстремумом.';
+      if(a?.relation==='beyond'){
+        const same=SituationPath.cents(d>0?p.high:p.low)===m.peak&&p.plan.progress!==null;
+        note=same?'Цель '+beyond(d)+' общего '+edge(d)+'а сигнала и слома.':
+          'До цели нужно пройти ещё '+smallPct(a.extra)+' от цены оценки за этот уровень.';
+      }
+      if(!target&&Number.isFinite(p.target)&&p.target>0)note='Для сравнения укажи цель с шагом 0,01 USDT.';
+    }
+    return [status,note].filter(Boolean).join(' ');
+  }
+  function firstReturn({t,test:r,guard}){
+    const time=n=>clock(t+n*Q);
+    let text='Прежняя граница '+usd(guard/100)+' · ';
+    if(r.approach)text+='первый подход в '+time(r.approach)+'. ';
+    if(r.confirm)return text+'Отскок подтверждён в '+time(r.confirm)+'.';
+    if(r.cancelled)return text+(r.approach?'Ожидание':'ожидание')+' завершено после двух закрытий на линии или за ней со старой стороны.';
+    if(r.windowDone)return text+(r.approach?'За 4 ч подтверждения нет.':'за 4 ч подхода после отхода не было.');
+    return text+(r.approach?'Пока без подтверждения.':'первого подхода после отхода пока нет.');
+  }
+  function plotPath(m){
+    // Wicks and closes only. No interpolation beyond the latest closed bar.
+    const top=m.high,bottom=m.low,n=m.bars.length;
+    const y=v=>top===bottom?44:6+76*(top-v)/(top-bottom);
+    const x=i=>2+396*(i+.5)/n;
+    let wick='',close='M2 '+y(m.P);
+    for(const [i,b] of m.bars.entries()){
+      wick+='M'+x(i)+' '+y(b.h)+'V'+y(b.l);
+      close+='L'+x(i)+' '+y(b.c);
+    }
+    $('siWalkPlot').innerHTML='<svg viewBox="0 0 400 88" preserveAspectRatio="none" aria-hidden="true">'+
+      '<path stroke="#647ca4" stroke-width="2" d="'+wick+'"/>'+
+      '<path stroke="#fdcc77" stroke-dasharray="4 4" d="M0 '+y(m.P)+'H400"/>'+
+      '<path stroke="#a9c8ff" stroke-width="2" fill="none" d="'+close+'"/></svg>';
+  }
+  function showBreak(f){
+    const el=$('siBreak');
+    el.hidden=!f;
+    if(!f){el.open=false;el.removeAttribute?.('data-event');return}
+    if(el.getAttribute('data-event')!==String(f.t)){
+      el.open=false;el.setAttribute('data-event',String(f.t));
+    }
+    const {move:m,t,d,asOf}=f;
+    put('siBreakSide',(d>0?'Вверх':'Вниз')+' · '+clock(t)+' · ETH Spot');
+    put('siBreakBrief',marketRoom(f,point));
+    put('siBreakTime','Слом '+stamp(t)+' · прошло '+clockAge(asOf-t));
+    put('siBreakEnd','На '+clock(asOf)+' до конца окна ещё '+clockAge(f.deadline-asOf));
+    hideEl('siBreakMove',!m);
+    if(m){
+      put('siAnchorLabel','Опора · '+clock(f.anchorAt));put('siAnchor',usd(m.P/100));
+      put('siPeakLabel',d>0?'Максимум':'Минимум');put('siBreakPeak',usd(m.peak/100));
+      put('siCloseLabel','Закрытие · '+clock(asOf));put('siBreakClose',usd(m.C/100));
+      plotPath(m);
+      $('siPathLeft').innerHTML=row('По направлению слома',signedPct(m.stepPct))+row('Лучший ход',pct(m.maxPct));
+      $('siPathRight').innerHTML=row('Откат от лучшей цены',fmt(m.givebackPp,2)+' п.п.')+row('Размах',pct(m.spanPct));
+    }
+    put('siBand','Полоса ±0,25% от опоры · '+({
+      pending:'закрыто '+(m?.bars.length??0)+' из 8 свечей.',
+      stayed:'все восемь закрытий внутри.',
+      returned:'цена выходила за пределы и вернулась к восьмому закрытию.',
+      outside:'на восьмом закрытии цена была снаружи.'
+    })[f.band]);
+    put('siReturn',firstReturn(f));
+    put('siBreakRef','Закрытие 4 ч при сломе — '+usd(f.close/100)+' USDT. Путь от опоры через 15 мин после слома. '+
+      'Сравнение с целью по котировке на '+clock(point.at,true)+'. '+(point.start<t?'Слом произошёл после входа стратегии.':
+      point.start>t?'Слом произошёл до входа стратегии.':'Вход совпал по времени со сломом.'));
+  }
   function cancel(){
     job?.controller.abort();job=null;lastBars=null;forecast=null;retry=0;
     hideEl('siForecast',true);
   }
   function hide(){
     if(!current)return;
-    current=null;point=null;clearTimeout(timer);cancel();
+    current=null;point=null;clearTimeout(timer);cancel();showBreak(null);
     structure?.observe(null);
   }
   function planEdited(){
@@ -2887,6 +3205,8 @@ function createSituation({archiveSeries,getArchive,dailySources}){
         drafts.set(key,{term:tf==='4h'?'12':'6',amp:{'15m':'0,5','1h':'1','4h':'2'}[tf]});
       }
       uiDraft=drafts.get(key);
+      fee.value=uiDraft.fee??'';slip.value=uiDraft.slip??'';
+      $('siCosts').open=false;showBreak(null);
       goal.value=uiDraft.goal??'';stop.value=uiDraft.stop??'';
       hours.value=uiDraft.term;amp.value=uiDraft.amp;
     }
@@ -2899,7 +3219,7 @@ function createSituation({archiveSeries,getArchive,dailySources}){
     point=Situation.checkpoint(m,index,step,cursor,Date.now(),market.errors[tf]);
     if(!point||point.stale){
       hideEl('siContent',true);put('siState','Ждём свежие котировки');put('siTime','Оценка временно скрыта');
-      structure?.observe(null);cancel();return;
+      structure?.observe(null);cancel();showBreak(null);return;
     }
     hideEl('siContent',false);
     const {at,start,current:live,closed,provisional,trade,price,move,peak,pullback,worst,i,max}=point;
@@ -2963,9 +3283,8 @@ function createSituation({archiveSeries,getArchive,dailySources}){
     const target=TouchStudy.price(goal.value),risk=TouchStudy.price(stop.value);
     const {d,price,open}=point;
     const plan=point.plan=Situation.plan(point,target,risk);
-    point.target=target;
+    point.target=target;point.risk=risk;
     const {before,now,progress,targetSeen,stopSeen}=plan;
-    const compare=(title,a,b)=>'<tr><th scope="row">'+title+'</th><td>'+a+'</td><td>'+b+'</td></tr>';
     const ratio=v=>v?fmt(v.ratio,2)+'×':'—';
     $('siComparison').innerHTML=compare('Цена',usd(open),usd(price))+
       compare('До цели',pct(before?.gain),pct(now?.gain))+
@@ -2978,6 +3297,7 @@ function createSituation({archiveSeries,getArchive,dailySources}){
     put('siAlert',messages.join(' '));hideEl('siAlert',!messages.length);
     hideEl('siProgress',progress===null);
     put('siPart',pct(progress));$('siFill').style.width=Math.max(0,Math.min(progress??0,100))+'%';
+    signalRoom(point,target);showCosts();
     refreshContext();
     analogs(target,risk);
   }
@@ -3051,6 +3371,11 @@ function createSituation({archiveSeries,getArchive,dailySources}){
     const info=live&&market===eth&&structure?structure.readSnapshot({m,quarter,step,
       failed:!!(market.errors[tf]||market.errors['15m'])}):null;
     const snapshot=info?.snapshot;
+    const path=live&&market===eth&&snapshot&&!info.warning?SituationPath.spot({
+      symbol:market.symbol,step:market.tick,at,source:'SPOT',live,verified:true,
+      snapshot,quarter:quarter?.b
+    }):null;
+    showBreak(path);
     const support=[],risk=[];
     put('siContextTime',snapshot?'Структура на '+clock(snapshot.asOf):'');
     put('siContextNote',info?.warning??(snapshot?'1Д · дневной рейтинг. Откат измеряется от движения структуры.':
@@ -3107,8 +3432,9 @@ function createSituation({archiveSeries,getArchive,dailySources}){
     put('siZonesNote',zones.length?'Зоны по закрытым свечам до момента оценки.':'Подтверждённых зон на этом интервале нет.');
     const obstacle=zones.find(z=>z.obstacle);
     if(obstacle)risk.push('Ближе цели есть зона '+(d>0?'сопротивления':'поддержки')+' в '+pct(Math.abs(obstacle.gap))+' от цены.');
-    if(plan.targetSeen)risk.push('Цена уже достигала выбранной цели после сигнала.');
-    if(plan.stopSeen)risk.push('Цена уже касалась выбранного стопа после сигнала.');
+    if(plan.targetSeen&&plan.stopSeen)risk.push('После сигнала цена достигала обоих уровней. Порядок касаний здесь не определён.');
+    else if(plan.targetSeen)risk.push('Цена уже достигала выбранной цели после сигнала.');
+    else if(plan.stopSeen)risk.push('Цена уже касалась выбранного стопа после сигнала.');
     if(plan.now&&plan.before){
       const delta=plan.now.ratio-plan.before.ratio;
       if(Math.abs(delta)>=.01)(delta<0?risk:support).push('Отношение потенциала к риску '+(delta<0?'снизилось':'выросло')+

@@ -6,7 +6,7 @@ const html=read('view.html')
   .replace('<!-- SITUATION -->',()=>read('situation.html'))
   .replace('/* LAB_CSS */',()=>read('lab.css'))
   .replace('<!-- LAB_PANEL -->',()=>read('lab.html'))
-  .replace('/* CORE */',()=>read('core.js')).replace('/* APP */',()=>lab+'\n'+read('lab-ui.js')+'\n'+read('trend.js')+'\n'+read('triangles.js')+'\n'+read('levels.js')+'\n'+read('links.js')+'\n'+read('entry-stats.js')+'\n'+read('review-data.js')+'\n'+read('review-ui.js')+'\n'+read('touch-data.js')+'\n'+read('signal-now.js')+'\n'+read('signal-now-ui.js')+'\n'+read('touch-ui.js')+'\n'+read('situation.js')+'\n'+read('situation-path.js')+'\n'+read('situation-ui.js')+'\n'+read('app.js'));
+  .replace('/* CORE */',()=>read('core.js')).replace('/* APP */',()=>lab+'\n'+read('lab-ui.js')+'\n'+read('trend.js')+'\n'+read('triangles.js')+'\n'+read('levels.js')+'\n'+read('links.js')+'\n'+read('entry-stats.js')+'\n'+read('review-data.js')+'\n'+read('review-ui.js')+'\n'+read('touch-data.js')+'\n'+read('signal-now.js')+'\n'+read('signal-now-ui.js')+'\n'+read('touch-ui.js')+'\n'+read('situation.js')+'\n'+read('situation-path.js')+'\n'+read('situation-pin.js')+'\n'+read('situation-ui.js')+'\n'+read('app.js'));
 fs.writeFileSync(__dirname+'/ETHUSDT.html',html);
 if(process.argv.includes('--web')){
   const out=__dirname+'/dist';

@@ -17,7 +17,8 @@ function createSituation({archiveSeries,getArchive,dailySources}){
   let job=null,lastBars=null,forecast=null,retry=0;
   let uiDraft=null;
   const fee=$('siFee'),slip=$('siSlip');
-  const compare=(title,a,b)=>'<tr><th scope="row">'+title+'</th><td>'+a+'</td><td>'+b+'</td></tr>';
+  const compare=(title,a,b)=>'<tr><th scope="row">'+title+'</th><td>'+a+'</td>'+
+    (b==null?'':'<td>'+b+'</td>')+'</tr>';
   const smallPct=x=>x>0&&x<.005?'< 0,01%':pct(x);
   const signedPct=x=>!Number.isFinite(x)?'—':(x<0?'−':x>0?'+':'')+smallPct(Math.abs(x));
   const edge=d=>d>0?'максимум':'минимум';
@@ -41,6 +42,107 @@ function createSituation({archiveSeries,getArchive,dailySources}){
     }
     put('siRoom',note);hideEl('siRoom',!note);
   }
+  // A fixed plan belongs to one fill. Draft edits never write to this store.
+  const pins=SituationPin.store(()=>window.sessionStorage);
+  let fixedLatest=false;
+  const pinKey=()=>[current.key,point.d,point.open].join('/');
+  function draftPin(){
+    const a=fee.value.trim(),b=slip.value.trim();
+    const optional=v=>v?TouchStudy.price(v):null;
+    return SituationPin.capture(pinKey(),point,Number(hours.value),optional(a),optional(b),
+      market.errors['15m']?null:market.series['15m']);
+  }
+  function changePin(remove){
+    if(!current||!point||point.stale)return;
+    if(!remove&&point.current&&Date.now()-point.at>=90000){renderPoint();return}
+    const p=remove?null:draftPin();
+    if(!remove&&!p)return;
+    fixedLatest=false;
+    const saved=pins.write(pinKey(),p);
+    hideEl('siPinStorage',saved);
+    put('siPinStorage',saved?'':remove?'Хранилище недоступно. После перезагрузки может вернуться старый план.':
+      'Хранилище недоступно. Снимок сохранён только до перезагрузки.');
+    showPin();
+  }
+  $('siPin').onclick=()=>changePin(false);
+  $('siUnpin').onclick=()=>changePin(true);
+  $('siFixedLatest').onclick=()=>{fixedLatest=!fixedLatest;showPin()};
+  function lastQuote(){
+    const m=market.series[tf],last=m?.b.at(-1),at=m?.updated;
+    if(!last||m.cached||market.errors[tf]||!m.live||!(at>=last.t&&at<last.t+TR.intervals[tf])||
+       Date.now()-at>=90000||at>Date.now()+5000)return null;
+    return {current:true,at,price:last.c};
+  }
+  function showPin(){
+    if(!current||!point||point.stale)return;
+    const key=pinKey(),p=pins.read(key,point),canSave=!!draftPin();
+    $('siPin').disabled=!canSave;
+    put('siPin',p?'Заменить снимок':'Закрепить сценарий');
+    hideEl('siUnpin',!p);hideEl('siFixed',!p);
+    put('siPinHint',!canSave?(point.plan.now?'Заполни оба поля расходов или очисти их.':'Для закрепления нужны корректные цель и стоп.'):
+      p?'Правки выше не меняют снимок.':'Цена, уровни, срок и расходы сохранятся в этой вкладке.');
+    if(!p)return;
+    // A closed strategy trade has a historical cursor. Looking beyond it is
+    // always explicit and applies to this card only, never to the replay.
+    const last=point.closed?lastQuote():null;
+    hideEl('siFixedLatest',!last);
+    if(!last)fixedLatest=false;
+    put('siFixedLatest',fixedLatest?'Вернуться к снимку':'Проверить до последней котировки');
+    const q=fixedLatest?last:point;
+    const sources=[market.series['15m'],archiveSeries(market.symbol,'15m',false).series];
+    const r=SituationPin.inspect(p,q,sources);
+    const before=r.state==='before';
+    hideEl('siFixedBody',before);hideEl('siFixedTime',before);
+    put('siFixedTitle',before?'На этом снимке сценарий ещё не закреплён':'Закреплено · '+side(p.d));
+    if(before)return;
+    const {at,price:x}=q;
+    if(q.current){
+      const observed=SituationPin.remember(p,r,at);
+      if(observed!==p&&!pins.write(key,observed)){
+        put('siPinStorage','Касание сохранено только до перезагрузки.');
+        hideEl('siPinStorage',false);
+      }
+    }
+    const interval=e=>day(e.from)+' '+clock(e.from,!!(e.from%60000))+
+      (e.from===e.to?'':' – '+clock(e.to,!!(e.to%60000)));
+    const duration=r.remaining<60000?'< 1 мин':clockAge(r.remaining).replace(/ 0 мин$/,'');
+    const expired=r.state==='expired';
+    const active=!expired&&!r.hit;
+    put('siFixedTime',expired?'Срок истёк':r.hit?'План завершён':'Осталось '+duration);
+    const date=t=>day(t)+' '+clock(t,true);
+    put('siFixedDates',date(p.at)+' → '+date(p.until)+' · '+p.hours+' ч');
+    const exact=v=>v.toLocaleString('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:10});
+    put('siFixedPrices','Цель '+exact(p.target)+' · стоп '+exact(p.stop)+' USDT');
+    let status='';
+    if(r.hit){
+      const what=r.hit.kind==='target'?'Цель':r.hit.kind==='stop'?'Стоп':'Оба уровня';
+      status=what+(r.gap||r.hit.kind==='unknown'?' · порядок неизвестен':r.hit.kind==='target'?' достигнута первой':' достигнут первым')+' · '+interval(r.hit)+'.';
+    }else if(expired)status=r.gap?'Итог по доступным свечам не установлен.':'За весь срок цена не коснулась уровней.';
+    else status=at===p.at?'':'По направлению сигнала '+signedPct(100*p.d*(x-p.price)/p.price)+' с момента закрепления.';
+    put('siFixedStatus',status);
+    hideEl('siFixedStatus',!status);
+    const notes=[];
+    if(r.gap)notes.push('Не весь путь виден. В данных есть пропуск или часть свечи выходит за срок плана.');
+    if(r.track){
+      const title='Возврат к '+(p.d>0?'максимуму ':'минимуму ')+usd(p.best);
+      if(r.back)notes.push(title+(r.back.unclear?' внутри первой свечи не установлен.':' · '+interval(r.back)+' по закрытой свече 15 мин.'));
+      else if(active&&!r.gap)notes.push(title+' по закрытым свечам 15 мин пока не зафиксирован.');
+    }
+    put('siFixedPath',notes.join(' '));
+    const init=SituationPin.compare(p,p.price),now=active?SituationPin.compare(p,x):null;
+    hideEl('siFixedAsOf',!active);
+    put('siFixedAsOf',q.current?'Сейчас':'Снимок');
+    const metric=(label,fn)=>compare(label,fn(init),now?fn(now):null);
+    const multiple=v=>Number.isFinite(v)?fmt(v,2)+'×':'—';
+    $('siFixedValues').innerHTML=metric('Цена',a=>usd(a.price))+
+      metric('До цели',a=>pct(a.geometry?.gain))+metric('До стопа',a=>pct(a.geometry?.risk))+
+      metric('Цель / риск',a=>multiple(a.geometry?.ratio))+
+      (init.net?metric('С расходами',a=>multiple(a.net?.ratio)):'');
+    put('siFixedCosts',init.net?'На сторону · комиссия '+exact(p.fee)+' б.п., проскальзывание '+exact(p.slip)+' б.п.':'Без расходов.');
+    put('siFixedNote',(fixedLatest?'До последней цены · '+date(at)+'. ':'')+
+      (active?'У аналогов свой срок. Он отсчитывается заново.':'Завершён только этот сценарий. Стратегия рассчитывается отдельно.'));
+  }
+
   function showCosts(){
     const a=fee.value.trim(),b=slip.value.trim(),f=TouchStudy.price(a),s=TouchStudy.price(b);
     const valid=v=>v>=0&&v<10000;
@@ -62,6 +164,7 @@ function createSituation({archiveSeries,getArchive,dailySources}){
       compare('При цели',signedPct(from?.tp),signedPct(now?.tp))+
       compare('При стопе',signedPct(from?.sl),signedPct(now?.sl))+
       compare('Цель / риск',ratio(from),ratio(now)):'';
+    showPin();
   }
   fee.oninput=slip.oninput=()=>{
     if(!current)return;
@@ -156,7 +259,7 @@ function createSituation({archiveSeries,getArchive,dailySources}){
   }
   function hide(){
     if(!current)return;
-    current=null;point=null;clearTimeout(timer);cancel();showBreak(null);
+    current=null;point=null;fixedLatest=false;clearTimeout(timer);cancel();showBreak(null);
     structure?.observe(null);
   }
   function planEdited(){
@@ -180,7 +283,8 @@ function createSituation({archiveSeries,getArchive,dailySources}){
     const initialStop=ReviewData.entryZones(m,index,target?.price??m.b[index].o,market.tick)?.stop;
     current={key,m,index,target,initialStop};
     if(selected!==key){
-      selected=key;cursor=null;cancel();
+      selected=key;cursor=null;fixedLatest=false;cancel();
+      hideEl('siPinStorage',true);
       if(!drafts.has(key)){
         if(drafts.size>=50)drafts.delete(drafts.keys().next().value);
         drafts.set(key,{term:tf==='4h'?'12':'6',amp:{'15m':'0,5','1h':'1','4h':'2'}[tf]});
@@ -242,6 +346,8 @@ function createSituation({archiveSeries,getArchive,dailySources}){
         'Оценка амплитуды по минутным свечам. Направление движения не установлено.');
       put('siAny',fmt(100*(1-f.neither),1)+'%');put('siQuiet',fmt(100*f.neither,1)+'%');
       put('siModelTime',when(end)+' · '+usd(f.ref/100)+' USDT');
+      const lower=Math.min(f.goal,f.stop)/100,upper=Math.max(f.goal,f.stop)/100;
+      put('siModelLevels',usd(lower)+' – '+usd(upper)+' USDT · до '+when(end+RiskLab.horizon)+'. Уровни модели не зависят от плана.');
       hideEl('siForecastValues',false);return;
     }
     hideEl('siForecastValues',true);
@@ -307,11 +413,22 @@ function createSituation({archiveSeries,getArchive,dailySources}){
     hideEl('siImmediate',!showOriginals);
     if(showOriginals){
       const o=originals;
-      put('siImmediate','Если сразу по сигналу · '+o.n+' входов за тот же срок. Цель первой — '+o.target+
+      put('siImmediate','Если сразу по сигналу · '+o.n+' входов за '+term+' ч от входа. Цель первой — '+o.target+
         ', стоп — '+o.stop+', без касаний — '+o.neither+', спорных — '+o.unknown+'.');
     }
     put('siCount',n+' '+(n%10===1&&n%100!==11?'случай':n%10>=2&&n%10<=4&&(n%100<12||n%100>14)?'случая':'случаев'));
-    put('siAnalogLabel','От цены оценки · '+term+' ч · возраст '+clockAge(age));
+    put('siSamePrices',!plan.now?'Амплитуда за '+term+' ч от цены оценки':!plan.before?
+      'От цены оценки · '+term+' ч. Для исходного входа уровни не подходят.':'Те же цены в USDT · по '+term+' ч от каждого входа');
+    put('siAnalogLabel','Возраст для сравнения · '+clockAge(age)+' · новый срок до '+when(at+term*H));
+    const base=at===start&&plan.now?result.immediate:originals;
+    const showShares=!!(base?.n||(plan.now&&n));
+    hideEl('siShares',!showShares);
+    hideEl('siAmpBlock',!n);
+    put('siShareMoment',point.current?'Сейчас':'Снимок');
+    $('siShareRows').innerHTML=showShares?AnalogStats.rows(base,plan.now?data:null):'';
+    put('siSharesNote',!plan.now?'Уровни не подходят для цены оценки.':!plan.before?'Уровни не подходят для исходной цены.':
+      'Слева все прошлые входы той же стороны. Справа только аналоги по возрасту и движению.'+
+      (uncertain?' Ещё '+uncertain+' с неизвестным временем выхода исключены справа.':''));
     const orig=current.target;
     put('siOriginal',orig&&orig.n?'Цель «Обзора» '+pct(orig.pct)+' до выхода стратегии · '+
       fmt(orig.low,1)+(orig.ambiguous?'–'+fmt(orig.high,1):'')+'% ('+orig.hits+' из '+orig.n+
@@ -452,7 +569,7 @@ function createSituation({archiveSeries,getArchive,dailySources}){
     goal.value=draft.goal;stop.value=draft.stop;hours.value=draft.term;edit();
   };
   $('siReset').onclick=()=>{uiDraft.manual=false;setup();updatePlan()};
-  $('siStep').oninput=()=>{cursor=Number($('siStep').value);renderPoint()};
+  $('siStep').oninput=()=>{fixedLatest=false;cursor=Number($('siStep').value);renderPoint()};
   $('siLive').onclick=()=>{cursor=null;renderPoint()};
   document.addEventListener('visibilitychange',()=>{if(current)renderPoint()});
   return {show,hide,planEdited};

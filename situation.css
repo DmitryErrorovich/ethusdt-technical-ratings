@@ -105,3 +105,32 @@
  #situationPane #siBreakMove .siSplit{gap:0}
  #situationPane #siCosts .siInputs{grid-template-columns:1fr}
 }
+/* A pinned plan and the independently reset historical comparisons. */
+.siBasisLine{font-size:12px;color:#c5c6fd;font-weight:550;margin-top:8px;line-height:1.55}
+#signalNowPanel .siShares{margin-top:5px}
+#signalNowPanel .siShares summary{color:var(--sel)}
+.siShares p{font-size:12px;color:#afbfda;line-height:1.5;margin:6px 0}
+.siShares table{table-layout:fixed;width:100%}
+.siShares tr>*{overflow-wrap:anywhere;white-space:normal}
+.siShares tr>:first-child{width:37%}
+.siPinControls{border-top:1px solid var(--line);margin-top:9px;padding-top:10px}
+#situationPane #siPin{background:#2b345c;border-color:#646aae;color:#e6e5ff;font-weight:550;padding:6px 10px}
+#situationPane #siPin:disabled{opacity:.55}
+#situationPane #siPin:not(:disabled):hover{background:#384370}
+#situationPane #siPinStorage{color:var(--exit)}
+#siFixed{margin-top:9px;background:#101929;border:1px solid #454f7b;border-radius:8px;padding:11px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+#siFixed .siChip{font-size:12px}
+#siFixed small{margin-top:5px}
+#siFixedPrices{margin-top:7px;color:#dfebff;font-size:13px;font-weight:550}
+#situationPane #siFixedStatus{margin:6px 0 0;color:#d4d1ff}
+#situationPane #siFixedNote{border-top:1px solid var(--line);padding-top:6px}
+#siFixedLatest{margin-top:8px}
+#siFixed .siTable{table-layout:fixed}
+#siFixed .siTable tr>:first-child{width:35%}
+#siFixed .siTable :is(th,td){padding:5px 1px}
+#siModelLevels{margin-top:4px}
+@media(max-width:640px){
+ #siFixed{padding:9px}
+ .siShares .statsTable :is(th,td){padding:6px 3px;font-size:12px}
+ #siFixed .siTable thead th{font-size:11px}
+}

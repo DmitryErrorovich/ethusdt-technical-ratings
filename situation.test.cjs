@@ -196,3 +196,162 @@ test('explicit two-sided execution costs never modify the original geometry',()=
     assert.ok(Math.abs((v.tp/100+1)*i-(i+d*(o-i)-.0005*(i+o)))<1e-10);
   }
 });
+
+const Pin=require('./situation-pin.js');
+const Stats=require('./signal-now-ui.js');
+const snapshot=(d=1,at=t)=>({at,d,start:t-4*q,open:100,price:100,high:102,low:98,
+  target:100+5*d,risk:100-5*d});
+const fixed=(d=1,at=t)=>Pin.capture('eth',snapshot(d,at),3,null,null);
+const look=(p,b,at,x=100)=>Pin.inspect(p,{at,price:x},[{b}]);
+
+test('pinned levels, costs, deadline and favourable extreme are independent of later edits',()=>{
+  for(const d of [1,-1]){
+    const point=snapshot(d),p=Pin.capture('key',point,6,0,2);
+    Object.assign(point,{target:120,risk:85,price:105,at:t+q,high:110,low:90});
+    assert.deepEqual([p.at,p.price,p.target,p.stop,p.best,p.until],[t,100,100+5*d,100-5*d,100+2*d,t+24*q]);
+    assert.ok(Object.isFrozen(p));
+    const a=Pin.compare(p,100+2*d);
+    assert.deepEqual(a.geometry,S.geometry(100+2*d,d,p.target,p.stop));
+    assert.deepEqual(a.net,Path.net(d,100+2*d,p.target,p.stop,0,2));
+    assert.equal(Pin.compare(fixed(d),100).net,null);
+    assert.equal(Pin.compare(p,100+5*d).geometry,null);
+  }
+  for(const [f,s] of [[null,1],[1,null],[-1,0],[0,10000],[NaN,0],['0',0]]){
+    assert.equal(Pin.capture('a',snapshot(),6,f,s),null);
+  }
+  assert.equal(Pin.capture('a',{...snapshot(),target:100},6,0,0),null);
+  assert.equal(Pin.capture('a',{stale:true},6,0,0),null);
+  assert.equal(Pin.capture('a',snapshot(),Infinity,0,0),null);
+});
+test('pin follows replay up to the open, never before S or at the deadline T',()=>{
+  const b=bars(14),p=fixed(1,t+q);
+  b[0].h=115;b[6].l=95;b[13].h=130;
+  assert.deepEqual(look(p,b,t),{state:'before'});
+  assert.equal(look(p,b,t+q).remaining,12*q);
+  const a=look(p,b,t+6*q);
+  assert.equal(a.state,'open');assert.equal(a.remaining,7*q);assert.equal(a.gap,false);
+  assert.deepEqual(look(p,b,t+7*q).hit,{kind:'stop',from:t+6*q,to:t+7*q});
+  b[6].l=99;
+  for(const at of [p.until,p.until+5*q]){
+    const end=look(p,b,at,130);
+    assert.equal(end.state,'expired');assert.equal(end.hit,null);assert.equal(end.gap,false);
+    assert.equal(end.remaining,0);
+  }
+  assert.equal(look(p,b,p.until-q,105).hit.kind,'target');
+});
+test('15m first touches include ties, opening gaps, missing candles and unknown order on either side',()=>{
+  for(const d of [1,-1]){
+    const p=fixed(d),b=bars(12);
+    b[3][d===1?'h':'l']=p.target;
+    assert.equal(look(p,b,t+4*q).hit.kind,'target');
+    b[3][d===1?'l':'h']=p.stop;
+    assert.equal(look(p,b,t+4*q).hit.kind,'unknown');
+    b[3].o=p.stop;
+    assert.deepEqual(look(p,b,t+4*q).hit,{kind:'stop',from:t+3*q,to:t+3*q});
+    const incomplete=look(p,b.slice(1),t+4*q);
+    assert.ok(incomplete.gap&&incomplete.hit);
+    const missing=look(p,b.filter((_,i)=>i!==1),p.until);
+    assert.ok(missing.gap);
+    const archive=Pin.inspect(p,{at:t+4*q,price:100},[{b:b.slice(4)},{b}]);
+    assert.ok(!archive.gap&&archive.hit.kind==='stop');
+    assert.equal(look(p,[],p.until).gap,true);
+  }
+});
+test('a mid-candle pin cannot inherit an old wick or a touch after the deadline',()=>{
+  for(const d of [1,-1]){
+    const start=t+80000,b=bars(14),k=d>0?'h':'l';
+    b[0][k]=100+6*d;
+    const point=snapshot(d,start);
+    point[d>0?'high':'low']=100+7*d;
+    const p=Pin.capture('eth',point,3,null,null,{live:true,b:b.slice(0,1),updated:start});
+    const old=look(p,b,t+q);
+    assert.equal(old.hit,null);assert.equal(old.gap,true);
+    b[0][k]+=d;
+    const fresh=look(p,b,t+q);
+    assert.equal(fresh.hit.from,start);assert.equal(fresh.hit.kind,'target');assert.equal(fresh.gap,false);
+    const reset=fixed(d,start);
+    b[0]=bars(1)[0];b[12][k]=100+15*d;
+    const tail=look(reset,b,t+13*q);
+    assert.equal(tail.hit,null);assert.equal(tail.state,'expired');assert.equal(tail.gap,true);
+    b[12].o=100+5*d;
+    assert.equal(look(reset,b,t+13*q).hit.kind,'target');
+  }
+});
+test('the first return uses the fixed extreme strictly inside the plan, with closed 15m candles only',()=>{
+  for(const d of [1,-1]){
+    const p=fixed(d),b=bars(6);
+    b[1][d>0?'h':'l']=p.best;b[3][d>0?'h':'l']=p.best+d;
+    const current={at:t+q+5000,price:100,current:true};
+    assert.equal(Pin.inspect(p,current,[{b:b.slice(0,2),live:true,updated:current.at}]).back,null);
+    const r=look(p,b,t+4*q);
+    assert.deepEqual(r.back,{from:t+q,to:t+2*q});
+    assert.equal(look({...p,best:p.price},b,t+4*q).track,false);
+    assert.equal(look({...p,best:p.target},b,t+4*q).track,false);
+    assert.equal(look(p,b.slice(1),t+4*q).back,null);
+  }
+});
+test('only same-time live information may enter a developing candle and stale fragments are not treated as full',()=>{
+  const p=fixed(),b=bars(2),curr={at:t+q+5000,price:100,current:true};
+  b[1].h=108;
+  const source={b,live:true,updated:curr.at};
+  assert.equal(Pin.inspect(p,curr,[source]).hit.kind,'target');
+  assert.equal(Pin.inspect(p,{...curr,current:false},[source]).hit,null);
+  source.updated++;
+  const r=Pin.inspect(p,curr,[source]);assert.equal(r.hit,null);assert.equal(r.gap,true);
+  assert.equal(Pin.inspect(p,{at:t+2*q,price:100},[source]).gap,true);
+});
+test('pin storage is scoped, validates restored values and tolerates disabled session storage',()=>{
+  const entries=new Map(),storage=()=>({setItem:(k,v)=>entries.set(k,v),getItem:k=>entries.get(k),removeItem:k=>entries.delete(k)});
+  const first=Pin.store(storage),p=fixed();
+  assert.ok(first.write('eth',p));
+  const reload=Pin.store(storage);
+  assert.deepEqual(reload.read('eth',snapshot()),p);
+  assert.equal(reload.read('eth',snapshot(-1)),null);
+  assert.equal(reload.read('eth',{...snapshot(),open:103}),null);
+  assert.equal(reload.read('btc',snapshot()),null);
+  const k=[...entries.keys()][0];
+  for(const s of ['bad',JSON.stringify({...p,hours:'3'}),JSON.stringify({...p,until:p.until+q}),JSON.stringify({...p,fee:'1'})]){
+    entries.set(k,s);assert.equal(Pin.store(storage).read('eth',snapshot()),null);
+  }
+  reload.write('eth',null);assert.equal(entries.size,0);
+  const fallback=Pin.store(()=>{throw Error('disabled')});
+  assert.equal(fallback.read('eth',snapshot()),null);
+  assert.equal(fallback.write('eth',p),false);
+  assert.equal(fallback.read('eth',snapshot()),p);
+  fallback.write('eth',null);assert.equal(fallback.read('eth',snapshot()),null);
+});
+test('analog denominators distinguish any touch, confirmed first in all and conditional order',()=>{
+  const a={n:20,target:7,stop:3,neither:6,unknown:4,uncertain:50};
+  assert.deepEqual(Stats.shares(a),['14 из 20 · 70,0%','7 из 20 · 35,0%','7 из 10 · 70,0%']);
+  assert.deepEqual(Stats.shares({...a,stop:2,neither:7}),['13 из 20 · 65,0%','7 из 20 · 35,0%','7 из 9']);
+  assert.deepEqual(Stats.shares({n:9,target:0,stop:0,unknown:4,neither:5}),['4 из 9','0 из 9','—']);
+  assert.deepEqual(Stats.shares({n:0,target:0,stop:0,unknown:0,neither:0}),['—','—','—']);
+  assert.doesNotMatch(Stats.rows(null,a),/NaN|Infinity|undefined/);
+});
+test('a witnessed live touch survives a second touch in the same candle without leaking to earlier replay',()=>{
+  const p=fixed(),b=bars(3),at=t+q+5000;
+  b[1].h=105;
+  const r=Pin.inspect(p,{at,price:105,current:true},[{b:b.slice(0,2),live:true,updated:at}]);
+  const observed=Pin.remember(p,r,at);
+  assert.notEqual(observed,p);
+  assert.equal(look(observed,b,t+q).hit,null);
+  b[1].l=95;
+  assert.equal(look(p,b,t+2*q).hit.kind,'unknown');
+  assert.equal(look(JSON.parse(JSON.stringify(observed)),b,t+2*q).hit.kind,'target');
+  assert.equal(Pin.remember(p,{...r,gap:true},at),p);
+  assert.equal(Pin.remember(p,r,p.until),p);
+});
+test('a touch observed in the last partial interval counts only when known before expiry',()=>{
+  const p=fixed(-1,t+30000),b=bars(13);
+  b[12].l=94;
+  const at=p.until-10000;
+  const r=Pin.inspect(p,{at,price:95,current:true},[{b,live:true,updated:at}]);
+  const known=Pin.remember(p,r,at);
+  assert.equal(look(known,b,p.until+q).hit.kind,'target');
+  assert.equal(look(p,b,p.until+q).state,'expired');
+  assert.equal(look(p,b,p.until+q).gap,true);
+});
+test('16G reference counts yield distinct denominators, including small subsets',()=>{
+  assert.deepEqual(Stats.shares({n:532,target:201,stop:206,unknown:0,neither:125}),
+    ['407 из 532 · 76,5%','201 из 532 · 37,8%','201 из 407 · 49,4%']);
+});

@@ -59,13 +59,49 @@
           </table>
           <div class="siHeading"><small>Spot · без плеча и funding</small><button type="button" id="siClearCosts">Очистить расходы</button></div>
         </details>
+        <div class="siPinControls">
+          <div class="siBtns">
+            <button type="button" id="siPin" aria-controls="siFixed" aria-describedby="siPinHint">Закрепить сценарий</button>
+            <button type="button" id="siUnpin" hidden>Снять</button>
+          </div>
+          <small id="siPinHint"></small>
+          <small id="siPinStorage" role="status" hidden></small>
+        </div>
+        <section id="siFixed" aria-label="Закреплённый сценарий" hidden>
+          <div class="siHeading"><strong id="siFixedTitle"></strong><span id="siFixedTime" class="siChip"></span></div>
+          <div id="siFixedBody">
+            <small id="siFixedDates"></small>
+            <div id="siFixedPrices"></div>
+            <p id="siFixedStatus" role="status"></p>
+            <small id="siFixedPath"></small>
+            <table class="siTable" aria-label="Сценарий с неизменными уровнями и сроком">
+              <thead><tr><th scope="col">От цены</th><th scope="col">Закреплено</th><th id="siFixedAsOf" scope="col"></th></tr></thead>
+              <tbody id="siFixedValues"></tbody>
+            </table>
+            <small id="siFixedCosts"></small>
+            <small id="siFixedNote"></small>
+          </div>
+          <button type="button" id="siFixedLatest" hidden>Проверить до последней котировки</button>
+        </section>
       </section>
       <section class="siBox">
         <div class="siHeading"><h3>Исторические аналоги</h3><span class="siChip" id="siCount"></span></div>
+        <div class="siBasisLine" id="siSamePrices"></div>
         <small id="siAnalogLabel"></small>
         <div id="siAnalogData" hidden>
           <div id="siDistribution" class="siTrack" aria-hidden="true"></div>
           <div id="siOutcomes"></div>
+        </div>
+        <details class="siShares" id="siShares" hidden>
+          <summary>Касания и очерёдность</summary>
+          <table class="siTable" aria-label="Доли касаний при фиксированных ценах">
+            <thead><tr><th scope="col">Условие</th><th scope="col">Сразу</th><th id="siShareMoment" scope="col">Сейчас</th></tr></thead>
+            <tbody id="siShareRows"></tbody>
+          </table>
+          <p>В первой строке учтены и спорные касания. Во второй доля рассчитана от всех случаев, в третьей — только от касаний с известным порядком. Для выборок меньше 10 приведены только количества.</p>
+          <p id="siSharesNote"></p>
+        </details>
+        <div id="siAmpBlock" hidden>
           <div class="siHeading siAmp"><strong>Движение в любую сторону</strong>
             <label>± <input id="siAmplitude" aria-label="Амплитуда в процентах" inputmode="decimal" autocomplete="off"> %</label>
           </div>
@@ -88,7 +124,7 @@
       <div class="siForecastValues" id="siForecastValues" hidden>
         <div><small>Движение ≥ 1%</small><b id="siAny"></b></div>
         <div><small>Внутри ±1%</small><b id="siQuiet"></b></div>
-        <div><small>Снимок · горизонт 6 ч</small><strong id="siModelTime"></strong></div>
+        <div><small>Снимок · горизонт 6 ч</small><strong id="siModelTime"></strong><small id="siModelLevels"></small></div>
       </div>
       <details><summary>Как модель различала активность в прошлом</summary>
         <p>Проверка Stage 13F на 223 часовых сигналах ETH, каждый оценён через 30 минут. При прогнозе выше 60% цена прошла 1% в любую сторону за 6 часов в 138 случаях из 181 (76,2%). При прогнозе до 60% включительно — в 16 из 42 (38,1%). Средние оценки модели составляли 82,3% и 49,6%.</p>
@@ -142,6 +178,8 @@
       <p>Изменение и максимумы отсчитываются от цены входа с учётом стороны сигнала. Откат измеряется от самой выгодной цены к цене оценки. В таблице структуры показана доля отката от всего движения Market Intelligence. Защитная граница и стоп стратегии рассчитываются отдельно.</p>
       <p>Кнопка «± от цены» даёт пример с равными расстояниями и новым сроком (15 мин — 0,5% за 3 ч, 1 ч — 1% за 6 ч, 4 ч — 2% за 12 ч). Цены округляются до шага биржи.</p>
       <p>В сравнении цен цель и стоп зафиксированы в USDT. Отношение потенциала к риску рассчитано без комиссий, funding и проскальзывания. Для новой цели путь может быть отрицательным или превышать 100%. Настройки этого сценария не меняют стратегию, «Обзор» и уведомления.</p>
+      <p>«Закрепить сценарий» запоминает один план для выбранного сигнала в этой вкладке. Поля выше и статистика аналогов продолжают работать с новым сроком. В закреплённом плане срок заканчивается в указанное время, даже если стратегия вышла раньше. Время дано по часам устройства.</p>
+      <p>Касания проверяем от момента закрепления до конца срока, исключая саму границу времени. На снимке истории учитываются только известные к этому моменту цены. Если оба уровня попали в одну свечу 15 минут, порядок может быть неизвестен. Возврат к прежнему экстремуму отмечаем по закрытым свечам, включая их тени, когда он находится между начальной ценой плана и целью.</p>
       <p>Под таблицей показана часть пути до цели за лучшей ценой с момента входа. На текущем графике учитывается и незакрытая свеча. В истории учитываются только предыдущие свечи и цена открытия на ползунке. Факт касания выбранной цены не означает закрытие сделки. Расчёт с расходами учитывает комиссию и неблагоприятное проскальзывание дважды, при входе и выходе.</p>
       <p>Блок «После слома 4 ч» доступен на сайте для ETH в течение 12 часов после подтверждения слома закрытием 4 ч. Прежняя граница определяет сторону слома. Путь цены измерен от открытия через 15 минут после слома и только по завершённым свечам Spot. Время указано по часам устройства. Возврат в полосу опоры и подход к прежней границе считаются отдельно.</p>
       <p>Рейтинг учитывает последнюю закрытую свечу каждого периода. День считается по UTC. Темп сравнивает два последних изменения цены закрытия за 15 минут. Объём последней закрытой свечи выбранного интервала сравнивается со средним за 20 предыдущих. Дистанция до зоны считается до её ближнего края.</p>

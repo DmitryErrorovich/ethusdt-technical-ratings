@@ -1,5 +1,25 @@
 // SPDX-License-Identifier: MPL-2.0
 'use strict';
+// One denominator policy for both signal panels. Do not mix the weekly
+// samples with these buckets or add exits of uncertain timing to n.
+const AnalogStats=(()=>{
+  function fraction(a,n){
+    if(!n)return '—';
+    const pct=n>=10?' · '+(100*a/n).toLocaleString('ru-RU',{minimumFractionDigits:1,maximumFractionDigits:1})+'%':'';
+    return a+' из '+n+pct;
+  }
+  function shares({target:a,stop:z,unknown:u,n}){
+    return [fraction(a+z+u,n),fraction(a,n),fraction(a,a+z)];
+  }
+  function rows(immediate,delayed){
+    const labels=['Хотя бы один уровень','Цель первой · из всех','Цель первой · порядок известен'];
+    const cells=[immediate,delayed].map(b=>b?shares(b):['—','—','—']);
+    return labels.map((label,i)=>'<tr><th scope="row">'+label+'</th><td>'+cells[0][i]+
+      '</td><td>'+cells[1][i]+'</td></tr>').join('');
+  }
+  return {fraction,shares,rows};
+})();
+if(typeof module!=='undefined')module.exports=AnalogStats;
 function createSignalNowPanel(archiveSeries,getArchive,refresh){
   const button=$('signalNowToggle'),panel=$('signalNowPanel'),explanation=$('signalNowNote');
   const remote=new Map(),localStates=new WeakMap();
@@ -82,14 +102,16 @@ function createSignalNowPanel(archiveSeries,getArchive,refresh){
     if(!result){explanation.textContent='Для этих уровней расчёт недоступен.';return}
     $('signalNowStats').hidden=false;
     const {immediate,delayed,uncertain,alive}=result;
-    const cell=(s,key)=>s.n?s[key]+' из '+s.n+' · '+fmt(100*s[key]/s.n,1)+'%':'—';
+    const cell=(s,key)=>AnalogStats.fraction(s[key],s.n);
+    $('signalNowBasis').textContent='Те же расстояния в % · по '+hours+' ч от каждого входа';
+    $('signalNowShares').innerHTML=AnalogStats.rows(immediate,delayed);
     const labels={target:'Сначала цель',stop:'Сначала стоп',neither:'Ни один уровень',unknown:'Порядок неизвестен'};
     $('signalNowRows').innerHTML=Object.entries(labels).map(([key,label])=>
       '<tr><th scope="row">'+label+'</th><td>'+cell(immediate,key)+'</td><td>'+cell(delayed,key)+'</td></tr>').join('');
     $('signalNowCounts').textContent='Сразу по сигналу — '+immediate.n+'. Открыты через '+result.age/60000+
       ' мин — '+alive+'. Из них со сходным движением — '+delayed.n+'.'+
       (delayed.n===0?' Подходящих примеров нет.':delayed.n<30?' Мало похожих примеров.':'')+
-      (uncertain?' Ещё у '+uncertain+' похожих входов момент выхода внутри свечи неизвестен.':'');
+      (uncertain?' Не вошли в правую колонку ещё '+uncertain+' с неизвестным временем выхода.':'');
     const loading=primary.loading||extra.some(c=>c.loading);
     explanation.textContent=(loading?'Загружается расширенная история. ':primary.error||extra.some(c=>c.error)?'Использована доступная история. ':'')+
       'Возраст округлён вниз до 15 мин. Допуск движения от входа ±0,5 п. п. '+

@@ -595,3 +595,43 @@ test('situation preserves selected signal and independent drafts, guards history
   assert.equal(run('review.index'),i);assert.deepEqual(structuredClone(run('market.model')),model);
   assert.ok(!requests.some(([ep])=>ep==='market'));
 });
+
+test('situation summary stays descriptive, opens one drawer at a time and keeps existing odds intact',async()=>{
+  const {nodes,run,requests}=viewer({trend:true,hosted:true});
+  run('Date.now=()=>'+now);
+  await settled();nodes.review.onclick();await settled();
+  const i=run('market.model[tf].trades.findLast(t=>t.end-t.start>=3).start');
+  run('review.select('+i+',true)');
+  nodes.reviewTargetPct.value='1,25';nodes.reviewTargetPct.oninput();
+  nodes.reviewSituation.onclick();await settled();
+  nodes.siStep.value='1';nodes.siStep.oninput();
+  const before=structuredClone(run('market.model'));
+  const count=requests.length;
+  const snapshot=()=>[nodes.siGoal.value,nodes.siStop.value,nodes.siHours.value,
+    nodes.siDistribution.innerHTML,nodes.siOutcomes.innerHTML,nodes.siComparison.innerHTML];
+  assert.equal(nodes.siBrief.hidden,false);
+  assert.ok(nodes.siBriefText.textContent);
+  assert.ok(nodes.siGoalsView.hidden&&nodes.siRouteView.hidden);
+  nodes.siSymmetric.onclick();
+  const odds=snapshot();
+  nodes.siGoalsToggle.onclick();
+  assert.ok(!nodes.siGoalsView.hidden&&nodes.siRouteView.hidden);
+  assert.match(nodes.siGoalGrid.innerHTML,/От входа/);
+  assert.match(nodes.siGoalNote.textContent,/1,25%/);
+  nodes.siGoalBasis.value='scenario';nodes.siGoalBasis.onchange();
+  assert.match(nodes.siGoalNote.textContent,/Текущее расстояние/);
+  assert.deepEqual(snapshot(),odds);
+  assert.equal(requests.length,count);
+  nodes.siReset.onclick();
+  assert.equal(nodes.siHours.value,'3');
+  assert.match(nodes.siChanged.textContent,/До цели|До стопа/);
+  nodes.siGoal.value='';nodes.siGoal.oninput();
+  assert.ok(nodes.siChanged.hidden);
+  assert.ok(nodes.siTravel.hidden);
+  assert.doesNotMatch(nodes.siGoalText.textContent,/NaN|undefined/);
+  nodes.siRouteToggle.onclick();
+  assert.ok(nodes.siGoalsView.hidden&&!nodes.siRouteView.hidden);
+  nodes.reviewOverview.onclick();
+  assert.ok(nodes.siBrief.hidden&&nodes.siRouteView.hidden);
+  assert.deepEqual(structuredClone(run('market.model')),before);
+});

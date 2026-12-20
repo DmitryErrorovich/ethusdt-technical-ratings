@@ -15,6 +15,58 @@
       <div><small>Откат от экстремума</small><b id="siPullback"></b></div>
       <div><small>Макс. против</small><b id="siWorst"></b></div>
     </div>
+    <section id="siBrief" aria-labelledby="siBriefTitle" hidden>
+      <div class="siHeading">
+        <h3 id="siBriefTitle"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 13h5l3-9 4 16 3-10 2 3h3"/></svg>Коротко о ситуации</h3>
+        <span id="siBriefChip"></span>
+      </div>
+      <div id="siBriefText"></div>
+      <div class="siRouteTabs">
+        <button id="siRouteToggle" type="button" aria-controls="siRouteView" aria-expanded="false">
+          <span>Уровни на пути</span><strong id="siRouteHint"></strong>
+        </button>
+        <button id="siGoalsToggle" type="button" aria-controls="siGoalsView" aria-expanded="false">
+          <span>Сравнить цели</span><strong id="siGoalsHint"></strong>
+        </button>
+      </div>
+      <section id="siRouteView" class="siDrawer" aria-label="Уровни на пути к цели" hidden>
+        <div class="siHeading"><strong id="siRoadTitle"></strong><small id="siRoadStats"></small></div>
+        <div id="siRoadPlot" hidden>
+          <div class="siRoadLine" id="siRoadDots" aria-hidden="true"></div>
+          <div class="siHeading"><span id="siRoadStart"></span><span id="siRoadEnd"></span></div>
+        </div>
+        <div id="siRoadLevels" aria-label="Выбор уровня"></div>
+        <small id="siRoadNote"></small>
+        <section id="siTouchLog" aria-label="Реакция на выбранном уровне" hidden>
+          <div class="siHeading"><strong id="siTouchTitle"></strong><small id="siTouchFrom"></small></div>
+          <div id="siTouchFacts"></div>
+          <div class="siMinuteTop">
+            <label for="siMinuteSelect">Сравнить 1 мин и 15 мин</label>
+            <select id="siMinuteSelect"></select>
+          </div>
+          <div id="siMinuteStrip" aria-hidden="true"></div>
+          <div id="siMinuteText" role="status"></div>
+          <button type="button" id="siMinuteRetry" hidden>Повторить запрос</button>
+        </section>
+        <details><summary>Как отмечаем уровни и касания</summary>
+          <p>Проверяем два полных часа перед входом и два последних закрытых часа на момент оценки. Для лонга берём максимумы и ближний край зоны сопротивления 1 ч, для шорта — минимумы и край поддержки. Зоне нужны 300 полных часовых свечей. Совпадающие цены объединяем. На шкале отмечены только уровни строго между ценой оценки и выбранной целью. Уровни, которые уже прошли, показаны отдельно в списке.</p>
+          <p>Для локального экстремума отсчёт начинается с закрытия его часа, но не раньше сигнала. Для зоны берём момент её расчёта. Учитываем касание тенью. После закрытия обратно следующая свеча может дать повторное касание. Серия закрытий за уровнем считается отдельно. Закрепление здесь означает минимум два закрытия 15 мин подряд за уровнем. Это описание движения без оценки его продолжения.</p>
+          <p>На полосе бирюзовым отмечены закрытия за уровнем, серым — остальные. Тёмные сегменты ещё не закрылись. В открытом блоке минутные свечи запрашиваются у Binance Spot. Берём только завершённые минуты. Для полной четверти сверяем цены и объём с 15 мин. Время указано по часам устройства.</p>
+        </details>
+      </section>
+      <section id="siGoalsView" class="siDrawer" aria-label="Сравнение целей при позднем входе" hidden>
+        <div class="siHeading"><strong>Одинаковый процент от двух цен</strong>
+          <label>Расстояние <select id="siGoalBasis"><option value="overview">Из «Обзора»</option><option value="scenario">Как до выбранной цели сейчас</option></select></label>
+        </div>
+        <div id="siGoalGrid"></div>
+        <div id="siTravel" hidden>
+          <div class="siHeading"><span id="siTravelNow"></span><span id="siTravelPeak"></span></div>
+          <div class="siTravelTrack" aria-hidden="true"><i id="siTravelBest"></i><i id="siTravelFill"></i></div>
+        </div>
+        <div id="siGoalText"></div>
+        <small id="siGoalNote"></small>
+      </section>
+    </section>
     <div class="siInsights siSplit">
       <div><h3 id="siFor"></h3><ul id="siSupport"></ul></div>
       <div><h3>Факторы риска</h3><ul id="siRisks"></ul></div>
@@ -36,6 +88,7 @@
           <button id="siImport" hidden>Из «Цель и стоп»</button>
         </div>
         <small id="siOrigin"></small>
+        <small id="siChanged" role="status" hidden></small>
         <p id="siAlert" role="status" hidden></p>
         <table class="siTable" aria-label="Сравнение одинаковых цен цели и стопа">
           <thead><tr><th>От цены</th><th>Вход</th><th id="siThen">Сейчас</th></tr></thead>

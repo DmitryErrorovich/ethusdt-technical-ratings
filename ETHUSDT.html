@@ -367,6 +367,82 @@ details{margin-top:16px;line-height:1.65}summary{cursor:pointer;width:fit-conten
  #siFixed .siTable thead th{font-size:11px}
 }
 
+/* Stage 17. Keep the two optional views inside the situation panel. */
+#siBrief{padding:14px 16px 12px;border:1px solid #354467;border-radius:11px;margin:12px 0;background:linear-gradient(115deg,#182339,#141e2e 80%);--aqua:#78dccc;--violet:#b8b2fd;--honey:#ffd18c}
+#siBrief .siHeading{gap:4px 10px}
+#siBriefTitle{display:flex;align-items:center;gap:8px;letter-spacing:-.12px}
+#siBriefTitle svg{color:var(--violet)}
+#siBriefChip{display:inline-flex;align-items:center;gap:6px;border-radius:5px;color:#c9d4e5;background:#23314b;font-size:11px;font-weight:550;padding:3px 8px}
+#siBriefChip.siAgree{color:var(--aqua);background:#143439}
+#siBriefChip.siCaution{color:var(--honey);background:#382f27}
+#siBriefText{font-size:14px;line-height:1.55;margin:7px 0 11px;color:#e2ebfb;text-wrap:pretty}
+.siRouteTabs,#siGoalGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+#siBrief .siRouteTabs button{position:relative;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:3px 8px;line-height:1.48;padding:9px 31px 9px 11px;background:#101a2b;color:var(--ink);border:1px solid #31425e;border-radius:8px;text-align:left;min-width:0}
+#siBrief .siRouteTabs button::after{content:'';position:absolute;right:13px;width:6px;height:6px;border:solid var(--violet);border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg)}
+#siBrief .siRouteTabs button[aria-expanded=true]::after{transform:translateY(2px) rotate(225deg)}
+#siBrief .siRouteTabs button[aria-expanded=true],#siBrief .siRouteTabs button:hover,#siBrief #siRoadLevels button[aria-pressed=true]{border-color:#8885d2;background:#242c4d}
+#siBrief button:focus-visible,#siBrief select:focus-visible{outline:2px solid var(--sel);outline-offset:3px}
+#siBrief .siRouteTabs span{font-size:13px;font-weight:600}
+#siBrief .siRouteTabs strong{color:#c3bffe;font-weight:500;overflow-wrap:anywhere}
+#siBrief .siDrawer{margin-top:13px;padding:13px 0 1px;border-top:1px solid #33425f}
+#siBrief .siDrawer>div+small:not([hidden]){margin-top:8px}
+#siRoadPlot{padding:1px 11px 10px;overflow:hidden}
+#siRoadPlot .siHeading{color:#c2d1e8;font-size:12px}
+.siRoadLine{height:3px;border-radius:6px;margin:19px 2px 12px;background:linear-gradient(90deg,#aaa3ff,#699ca6);position:relative}
+.siRoadLine i,.siRoadLine::after,.siRoadLine::before{display:block;position:absolute;top:50%;content:'';width:9px;height:9px;background:var(--honey);border:2px solid #182339;transform:translate(-50%,-50%) rotate(45deg);border-radius:1px}
+.siRoadLine i.chosen{z-index:1;box-shadow:0 0 0 3px #ffd18c40;width:12px;height:12px}
+.siRoadLine::before,.siRoadLine::after{border-radius:50%;width:13px;height:13px;transform:translate(-50%,-50%)}
+.siRoadLine::before{left:0;background:var(--violet)}
+.siRoadLine::after{left:100%;background:var(--aqua)}
+#siRoadLevels{display:grid;gap:5px}
+#siBrief #siRoadLevels button{display:grid;grid-template-columns:100px 1fr auto;align-items:center;min-height:36px;gap:2px 9px;width:100%;padding:7px 10px;background:#111b2c;color:#b8c9e2;border-radius:7px;border:1px solid #30405b;font-size:12px;text-align:left;white-space:normal}
+#siBrief #siRoadLevels button:hover{border-color:var(--violet)}
+#siRoadLevels b{font-size:14px;color:var(--ink);font-weight:600}
+#siRoadLevels button span:last-child{text-align:right;color:#e0e5f6}
+#siTouchLog{background:#0e1929;padding:12px 13px;border-radius:8px;margin-top:10px}
+#siTouchTitle{color:var(--honey)}
+#siTouchFacts,#siMinuteText,#siGoalText{color:#d8e3f6;line-height:1.55;margin-top:5px}
+.siMinuteTop{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;border-top:1px solid var(--line);margin-top:11px;padding-top:10px;gap:6px}
+#siBrief :is(.siMinuteTop label,.siDrawer>div>label){display:flex;align-items:center;gap:6px;flex-wrap:wrap;color:var(--ink);font-size:13px;min-width:0}
+#siBrief select{background:#1b293e;border-radius:6px;border:1px solid #394866;color:#dce5ff;min-width:0;max-width:100%;padding:5px 8px;font-size:12px}
+#siMinuteStrip{display:grid;grid-template-columns:repeat(15,1fr);gap:3px;margin:10px 0 6px}
+#siMinuteStrip i{height:7px;border-radius:2px;background:#26344b}
+#siMinuteStrip i.inside{background:#7d92ac}
+#siMinuteStrip i.beyond{background:var(--aqua)}
+#siMinuteRetry{margin-top:7px}
+#siGoalGrid{margin:12px 0 6px}
+#siGoalGrid>div{border:1px solid #364361;border-radius:8px;padding:10px 12px;background:#101a2a;overflow-wrap:anywhere}
+#siGoalGrid b{font-size:19px;letter-spacing:-.3px;font-weight:600;display:block;margin:3px 0;color:var(--honey)}
+#siGoalGrid>div+div b{color:var(--aqua)}
+#siGoalGrid span,#siTravel{font-size:12px;color:#d4def2}
+#siTravel{padding:5px 0}
+#siTravelPeak{color:#c7c4f8}
+.siTravelTrack{position:relative;height:7px;border-radius:6px;background:#334261;overflow:hidden;margin-top:6px}
+.siTravelTrack i{position:absolute;height:100%;background:#726ba7;border-radius:5px}
+#siTravelFill{background:#b4adff}
+#situationPane #siChanged{color:#f6cb8d;padding:5px 0}
+@media(max-width:720px){
+ #siBrief{padding:11px}
+ #siBriefText{font-size:13px}
+ #siBrief .siRouteTabs button{flex-direction:column;justify-content:center;align-items:flex-start;padding:8px 22px 8px 9px}
+ #siBrief .siRouteTabs button::after{right:10px}
+ #siBrief .siRouteTabs span{font-size:12px}
+ #siBrief .siRouteTabs strong{font-size:11px}
+ #siBrief #siRoadLevels button{grid-template-columns:minmax(0,1fr) auto;gap:1px 6px;padding:7px 9px}
+ #siRoadLevels span:nth-child(2){grid-column:1/-1;grid-row:2}
+ #siBrief select{min-height:32px}
+ #siGoalGrid>div{padding:9px}
+ #siGoalGrid b{font-size:16px}
+ #siTouchLog{padding:10px}
+ .siRouteTabs,#siGoalGrid{gap:6px}
+}
+@media(max-width:370px){
+ #siBriefTitle{font-size:13px!important}
+ #siBrief .siRouteTabs{grid-template-columns:1fr}
+ #siBrief .siRouteTabs button{flex-direction:row;align-items:center;justify-content:space-between}
+ #siBrief #siGoalGrid{grid-template-columns:1fr}
+}
+
 </style>
 </head>
 <body><main id="viewer">
@@ -584,6 +660,58 @@ details{margin-top:16px;line-height:1.65}summary{cursor:pointer;width:fit-conten
       <div><small>Откат от экстремума</small><b id="siPullback"></b></div>
       <div><small>Макс. против</small><b id="siWorst"></b></div>
     </div>
+    <section id="siBrief" aria-labelledby="siBriefTitle" hidden>
+      <div class="siHeading">
+        <h3 id="siBriefTitle"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 13h5l3-9 4 16 3-10 2 3h3"/></svg>Коротко о ситуации</h3>
+        <span id="siBriefChip"></span>
+      </div>
+      <div id="siBriefText"></div>
+      <div class="siRouteTabs">
+        <button id="siRouteToggle" type="button" aria-controls="siRouteView" aria-expanded="false">
+          <span>Уровни на пути</span><strong id="siRouteHint"></strong>
+        </button>
+        <button id="siGoalsToggle" type="button" aria-controls="siGoalsView" aria-expanded="false">
+          <span>Сравнить цели</span><strong id="siGoalsHint"></strong>
+        </button>
+      </div>
+      <section id="siRouteView" class="siDrawer" aria-label="Уровни на пути к цели" hidden>
+        <div class="siHeading"><strong id="siRoadTitle"></strong><small id="siRoadStats"></small></div>
+        <div id="siRoadPlot" hidden>
+          <div class="siRoadLine" id="siRoadDots" aria-hidden="true"></div>
+          <div class="siHeading"><span id="siRoadStart"></span><span id="siRoadEnd"></span></div>
+        </div>
+        <div id="siRoadLevels" aria-label="Выбор уровня"></div>
+        <small id="siRoadNote"></small>
+        <section id="siTouchLog" aria-label="Реакция на выбранном уровне" hidden>
+          <div class="siHeading"><strong id="siTouchTitle"></strong><small id="siTouchFrom"></small></div>
+          <div id="siTouchFacts"></div>
+          <div class="siMinuteTop">
+            <label for="siMinuteSelect">Сравнить 1 мин и 15 мин</label>
+            <select id="siMinuteSelect"></select>
+          </div>
+          <div id="siMinuteStrip" aria-hidden="true"></div>
+          <div id="siMinuteText" role="status"></div>
+          <button type="button" id="siMinuteRetry" hidden>Повторить запрос</button>
+        </section>
+        <details><summary>Как отмечаем уровни и касания</summary>
+          <p>Проверяем два полных часа перед входом и два последних закрытых часа на момент оценки. Для лонга берём максимумы и ближний край зоны сопротивления 1 ч, для шорта — минимумы и край поддержки. Зоне нужны 300 полных часовых свечей. Совпадающие цены объединяем. На шкале отмечены только уровни строго между ценой оценки и выбранной целью. Уровни, которые уже прошли, показаны отдельно в списке.</p>
+          <p>Для локального экстремума отсчёт начинается с закрытия его часа, но не раньше сигнала. Для зоны берём момент её расчёта. Учитываем касание тенью. После закрытия обратно следующая свеча может дать повторное касание. Серия закрытий за уровнем считается отдельно. Закрепление здесь означает минимум два закрытия 15 мин подряд за уровнем. Это описание движения без оценки его продолжения.</p>
+          <p>На полосе бирюзовым отмечены закрытия за уровнем, серым — остальные. Тёмные сегменты ещё не закрылись. В открытом блоке минутные свечи запрашиваются у Binance Spot. Берём только завершённые минуты. Для полной четверти сверяем цены и объём с 15 мин. Время указано по часам устройства.</p>
+        </details>
+      </section>
+      <section id="siGoalsView" class="siDrawer" aria-label="Сравнение целей при позднем входе" hidden>
+        <div class="siHeading"><strong>Одинаковый процент от двух цен</strong>
+          <label>Расстояние <select id="siGoalBasis"><option value="overview">Из «Обзора»</option><option value="scenario">Как до выбранной цели сейчас</option></select></label>
+        </div>
+        <div id="siGoalGrid"></div>
+        <div id="siTravel" hidden>
+          <div class="siHeading"><span id="siTravelNow"></span><span id="siTravelPeak"></span></div>
+          <div class="siTravelTrack" aria-hidden="true"><i id="siTravelBest"></i><i id="siTravelFill"></i></div>
+        </div>
+        <div id="siGoalText"></div>
+        <small id="siGoalNote"></small>
+      </section>
+    </section>
     <div class="siInsights siSplit">
       <div><h3 id="siFor"></h3><ul id="siSupport"></ul></div>
       <div><h3>Факторы риска</h3><ul id="siRisks"></ul></div>
@@ -605,6 +733,7 @@ details{margin-top:16px;line-height:1.65}summary{cursor:pointer;width:fit-conten
           <button id="siImport" hidden>Из «Цель и стоп»</button>
         </div>
         <small id="siOrigin"></small>
+        <small id="siChanged" role="status" hidden></small>
         <p id="siAlert" role="status" hidden></p>
         <table class="siTable" aria-label="Сравнение одинаковых цен цели и стопа">
           <thead><tr><th>От цены</th><th>Вход</th><th id="siThen">Сейчас</th></tr></thead>
@@ -3255,6 +3384,508 @@ if(typeof module!=='undefined')module.exports=SituationPin;
 
 // SPDX-License-Identifier: MPL-2.0
 'use strict';
+// One UTC quarter at most. Only the caller sets the exclusive end of the last
+// complete minute. No timers between requests, storage, signals or model writes.
+const SituationMinute=(()=>{
+  const M=60000,Q=15*M;
+  const windowOK=(start,end)=>Number.isSafeInteger(start)&&Number.isSafeInteger(end)&&
+    start>=0&&end<8e15&&start%Q===0&&end%M===0&&end>start&&end<=start+Q;
+  const units=v=>Math.round(v*1e8);
+  const decimal=v=>Number.isFinite(v)&&v>=0&&Number.isSafeInteger(units(v))&&units(v)/1e8===v;
+  const price=v=>decimal(v)&&v>0;
+  const valid=(b,t)=>b?.t===t&&[b.o,b.h,b.l,b.c].every(price)&&decimal(b.v)&&
+    b.h>=Math.max(b.o,b.c)&&b.l<=Math.min(b.o,b.c);
+
+  function read({bars,start,end,level,d,quarter=null}={}){
+    if(!windowOK(start,end)||!Array.isArray(bars)||bars.length!==(end-start)/M||
+        !price(level)||(d!==1&&d!==-1))return null;
+    let high=-Infinity,low=Infinity,volume=0,beyond=0,firstAt=null;
+    for(let i=0;i<bars.length;i++){
+      const b=bars[i];
+      if(!valid(b,start+i*M))return null;
+      high=Math.max(high,b.h);low=Math.min(low,b.l);volume+=units(b.v);
+      if(d*(b.c-level)>0){beyond++;firstAt??=b.t+M}
+    }
+    const complete=end===start+Q,last=bars.at(-1).c,passed=d*(last-level)>0;
+    // Never use the wick of an unfinished quarter. A closed quarter must agree
+    // on all four prices and on the sum of the base volumes in 10^-8 units.
+    if(complete){
+      if(!valid(quarter,start)||bars[0].o!==quarter.o||last!==quarter.c||
+          high!==quarter.h||low!==quarter.l||volume!==units(quarter.v))return null;
+    }else if(quarter!==null)return null;
+    const gap=d*((d===1?high:low)-level);
+    return {count:bars.length,beyond,firstAt,last,passed,confirmed:complete?passed:null,
+      touch:gap>=0,pierce:gap>0};
+  }
+
+  const unavailable=()=>Error('Нет проверенных минутных свечей.');
+  function number(x){
+    if(typeof x==='number')return x;
+    if(typeof x!=='string'||!/^\d{1,8}(?:\.\d{1,8})?$/.test(x))throw unavailable();
+    return Number(x);
+  }
+  function parse(rows,start,end){
+    if(!Array.isArray(rows)||rows.length!==(end-start)/M)throw unavailable();
+    return Array.from(rows,(r,i)=>{
+      const t=start+i*M;
+      if(!Array.isArray(r)||r.length!==12||r[0]!==t||r[6]!==t+M-1)throw unavailable();
+      const [o,h,l,c,v]=r.slice(1,6).map(number),bar={t,o,h,l,c,v};
+      if(!valid(bar,t))throw unavailable();
+      return bar;
+    });
+  }
+  let retryAt=0;
+  const limited=()=>Object.assign(unavailable(),{retryAt});
+  async function load({symbol,start,end,hosts,signal}={}){
+    if(!windowOK(start,end)||!['ETHUSDT','BTCUSDT'].includes(symbol)||
+        !Array.isArray(hosts)||!hosts.length||hosts.length>2||
+        !Array.from(hosts).every(h=>['','https://data-api.binance.vision','https://api.binance.com'].includes(h)))
+      throw unavailable();
+    const params=new URLSearchParams({symbol,interval:'1m',endTime:end-1,limit:(end-start)/M});
+    for(const host of new Set(hosts)){
+      if(signal?.aborted)throw signal.reason;
+      if(Date.now()<retryAt)throw limited();
+      const ctrl=new AbortController(),abort=()=>ctrl.abort();
+      signal?.addEventListener('abort',abort,{once:true});
+      const timer=setTimeout(abort,13000);
+      try{
+        const res=await fetch(host+'/api/v3/klines?'+params,{
+          credentials:'omit',cache:'no-store',signal:ctrl.signal});
+        if(res.status===429||res.status===418){
+          const wait=Number(res.headers?.get('Retry-After'));
+          retryAt=Math.max(retryAt,Date.now()+1000*(Number.isFinite(wait)&&wait>0?wait:300));
+          throw limited();
+        }
+        if(!res.ok)throw unavailable();
+        const rows=await res.json();
+        if(ctrl.signal.aborted)throw unavailable();
+        return parse(rows,start,end);
+      }catch(e){
+        if(signal?.aborted)throw signal.reason;
+        if(e?.retryAt)throw e;
+      }finally{
+        clearTimeout(timer);
+        signal?.removeEventListener('abort',abort);
+      }
+    }
+    throw unavailable();
+  }
+  return {read,load};
+})();
+if(typeof module!=='undefined')module.exports=SituationMinute;
+
+// SPDX-License-Identifier: MPL-2.0
+'use strict';
+// Read-only observations at one chart timestamp. All prices are in USDT.
+// Bars are labelled by OPEN. Never infer a previous contact before a level was known.
+const SituationRoute=((zones)=>{
+  const Q=900000,H=4*Q;
+  const price=n=>Number.isFinite(n)&&n>0;
+  const aligned=(n,step)=>Number.isSafeInteger(n)&&n>=0&&n%step===0;
+  const clean=x=>Number(x.toFixed(8));
+  const round=(n,tick)=>clean(Math.round(n/tick)*tick);
+  const good=b=>b&&[b.o,b.h,b.l,b.c].every(price)&&
+    b.h>=Math.max(b.o,b.c)&&b.l<=Math.min(b.o,b.c);
+  const sign=(d,x,l)=>Math.sign(d*clean(x-l));
+  const gap=(d,x,l)=>100*d*(l-x)/x;
+
+  // Fractions used by the chart and strategy can differ by a few binary ulps.
+  function farther(d,x,target,stop){
+    return d*((x-stop)-(target-x))>8*Number.EPSILON*Math.max(x,stop,target);
+  }
+  function goals(p,pct,tick){
+    const {open,price:x,d,high,low}=p;
+    if(![open,x,pct,tick,high,low].every(price)||![1,-1].includes(d))return null;
+    const project=y=>round(y*(1+d*pct/100),tick);
+    const old=project(open),fresh=project(x),extreme=d>0?high:low;
+    if(!price(old)||sign(d,old,open)<=0)return null;
+    return {old,pct,fresh:price(fresh)&&sign(d,fresh,x)>0?fresh:null,
+      seen:sign(d,extreme,old)>=0,left:gap(d,x,old),now:100*(x-open)/(old-open),
+      best:100*(extreme-open)/(old-open)};
+  }
+
+  // Return a contiguous slice from ONE source. No piecing together stale candles.
+  function windowAt(sources,end,step,need,limit=need){
+    if(!need)return [];
+    let best=null;
+    for(const src of sources){
+      const b=src?.b;
+      if(!b?.length)continue;
+      const i=(end-b[0].t)/step;
+      if(!Number.isInteger(i)||i<need||i>b.length-Number(!!src.live)||
+         (Number.isFinite(src.updated)&&src.updated<end))continue;
+      const slice=b.slice(Math.max(0,i-limit),i);
+      if(!slice.every((bar,j)=>bar?.t===end-(slice.length-j)*step&&good(bar)))continue;
+      if(!best||slice.length>best.length)best=slice;
+      if(slice.length===limit)break;
+    }
+    return best;
+  }
+
+  // A contact can recur on the very next bar after a return. Merely staying
+  // past the level for several closes never creates a new attempt.
+  function reactions({d,level,known,at,quarters}){
+    if(!aligned(known,Q)||!(at>=known)||!price(level)||![1,-1].includes(d))return null;
+    const end=at-at%Q, bars=windowAt(quarters,end,Q,(end-known)/Q);
+    if(!bars)return null;
+    let n=0,streak=0,first=null,last=null,prev=null,previousPass=false;
+    for(const b of bars){
+      const edge=sign(d,d>0?b.h:b.l,level),close=sign(d,b.c,level);
+      const near=sign(d,d>0?b.l:b.h,level)<=0;
+      const touched=near&&edge>=0;
+      const approach=prev===null?sign(d,b.o,level)<=0:prev<0;
+      if(touched&&approach){n++;first??=b.t}
+      const returned=previousPass&&close<=0;
+      if(touched||returned||(close>0&&!previousPass)){
+        let kind=close===0?'equal':close>0?(touched?'close':'gap'):
+          returned?'return':edge>0?'wick':'touch';
+        last={t:b.t,kind};
+      }
+      streak=close>0?streak+1:0;
+      previousPass=close>0;prev=close;
+    }
+    return {n,first,last,streak,prev,end,bars};
+  }
+
+  function inspect({p,tick,hourly,quarters}){
+    const {start,at,d,open,price:x,target}=p, levels=new Map();
+    if(!aligned(start,Q)||!Number.isSafeInteger(at)||at<start||
+       ![open,x,tick].every(price)||![1,-1].includes(d))return null;
+    const valid=price(target)&&sign(d,target,x)>0;
+    const snap=at-at%H, initial=start-start%H;
+    function add(level,known,tag,ref,original){
+      if(!price(level))return;
+      // Original references were in the direction of the trade when it opened.
+      if(original&&sign(d,level,ref)<0)return;
+      const key=clean(level);
+      const a=levels.get(key)??{level:key,known,tags:[],fromStart:false};
+      if(!a.tags.includes(tag))a.tags.push(tag);
+      a.known=Math.min(known,a.known);
+      a.fromStart||=original;
+      levels.set(key,a);
+    }
+    function collect(end,ref,original){
+      const b=windowAt(hourly,end,H,2,300);
+      if(!b)return {hours:false,zones:false};
+      for(const h of b.slice(-2)){
+        add(d>0?h.h:h.l,Math.max(h.t+H,start),original?'anchor':'recent',ref,original);
+      }
+      // Do not present an incompletely seeded cluster as the site's full 1h zone.
+      if(b.length===300){
+        const z=zones(b,b.length-1,ref,tick,1).find(v=>v.side===(d>0?'resistance':'support'));
+        if(z)add(d>0?z.low:z.high,Math.max(start,end),'zone',ref,original);
+      }
+      return {hours:true,zones:b.length===300};
+    }
+    const before=collect(initial,open,true),now=collect(snap,x,false);
+    const entries=[];
+    for(const item of levels.values()){
+      const {level,known}=item;
+      const forward=sign(d,level,x);
+      if(valid&&sign(d,level,target)>0)continue;
+      const r=reactions({d,level,known,at,quarters});
+      const here=forward===0,atGoal=valid&&sign(d,level,target)===0;
+      // An extreme formed behind price only matters if it was encountered
+      // since becoming observable. Keep original levels already crossed.
+      if(forward<0&&!item.fromStart&&!r?.n)continue;
+      entries.push({...item,r,here,atGoal,gap:gap(d,x,level),
+        ahead:forward>0,obstacle:valid&&forward>0&&!atGoal});
+    }
+    const rank=a=>a.here?0:a.obstacle?1:a.atGoal?2:a.ahead?3:4;
+    entries.sort((a,b)=>rank(a)-rank(b)||Math.abs(a.gap)-Math.abs(b.gap));
+    return {entries,valid,before,now,count:entries.filter(a=>a.obstacle).length};
+  }
+
+  // A quote can lie beyond the last close. Keep it separate from the record
+  // of completed contacts and never treat it as a new confirmed close.
+  function windows(p,item){
+    const r=item?.r;
+    if(!r)return [];
+    const out=[],t=r.end,cut=p.at-p.at%60000;
+    if(p.current&&cut>t)out.push({start:t,end:cut,quarter:null,kind:'live'});
+    const recent=r.bars.at(-1),last=r.last;
+    if(last){
+      const q=r.bars[(last.t-item.known)/Q];
+      if(q)out.push({start:q.t,end:q.t+Q,quarter:q,kind:'event'});
+    }
+    if(recent&&recent.t!==last?.t)out.push({start:recent.t,end:t,quarter:recent,kind:'closed'});
+    return out;
+  }
+  return {inspect,goals,windows,farther,reactions};
+})(typeof module==='undefined'?priceZones:require('./levels.js'));
+if(typeof module!=='undefined')module.exports=SituationRoute;
+
+// SPDX-License-Identifier: MPL-2.0
+'use strict';
+// Isolated from the model, pins, analogue samples and the prospective journal.
+function createSituationBrief(){
+  const R=SituationRoute,M=60000,Q=15*M;
+  const text=(id,x)=>{$(id).textContent=x};
+  const hide=(id,v)=>{$(id).hidden=v};
+  const money=n=>fmt(n,2), pct=n=>Math.abs(n)>0&&Math.abs(n)<.005?'< 0,01%':fmt(Math.abs(n),2)+'%';
+  const portion=x=>fmt(x,1)+'%', width=x=>Math.min(100,Math.max(0,x))+'%';
+  const plural=(n,one,two,many)=>n%10===1&&n%100!==11?one:n%10>=2&&n%10<=4&&(n%100<12||n%100>14)?two:many;
+  const interval=t=>when(t)+'–'+clock(t+Q);
+  const names={wick:'Прокол и возврат',touch:'Касание без прохода',equal:'Закрытие на уровне',
+    close:'Закрытие за уровнем',gap:'Закрытие за уровнем с разрывом',return:'Возврат после прохода'};
+  let ctx=null,view='',choice=null,request=null,retryAfter=0,mode='';
+  const cache=new Map();
+  function abort(){
+    request?.controller.abort();request=null;
+  }
+  function clear(){
+    abort();ctx=null;choice=null;mode='';view='';
+    hide('siBrief',true);tabs();
+  }
+  function tabs(){
+    for(const k of ['Route','Goals']){
+      const active=view===k;
+      $('si'+k+'Toggle').setAttribute('aria-expanded',String(active));
+      hide('si'+k+'View',!active);
+    }
+    if(view!=='Route')abort();
+  }
+  for(const k of ['Route','Goals'])$('si'+k+'Toggle').onclick=()=>{
+    if(!ctx)return;
+    view=view===k?'':k;tabs();renderDrawer();
+  };
+  $('siGoalBasis').onchange=()=>{if(ctx)renderGoals()};
+  $('siMinuteSelect').onchange=()=>{mode=$('siMinuteSelect').value;minutes()};
+  $('siMinuteRetry').onclick=()=>{if(Date.now()>=retryAfter)minutes()};
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)abort()});
+  function description(a,d){
+    const tag=a.tags;
+    const source=tag.includes('zone')?(d>0?'Сопротивление 1 ч':'Поддержка 1 ч'):'';
+    const local=tag.includes('recent')||tag.includes('anchor')?(d>0?'Максимум 1 ч':'Минимум 1 ч'):'';
+    return [source,local].filter(Boolean).join(' + ')+(!tag.includes('recent')&&a.fromStart?' при входе':'');
+  }
+  function react(r){
+    if(!r)return 'Неполная история 15 мин';
+    if(r.streak>1)return (r.n?'Закрепление · ':'За уровнем · ')+r.streak+' '+plural(r.streak,'свеча','свечи','свечей');
+    if(r.streak===1&&r.last?.kind!=='gap')return 'Закрытие за уровнем';
+    return r.last?names[r.last.kind]:'Касаний на закрытых 15 мин пока нет';
+  }
+  function overview(v){
+    const {p,route,older,one,motion,goals}=v;
+    const {d,price:x,plan}=p, a=route.entries[0];
+    const aligned=older===d;
+    const chip=v.guardBeyond?'За границей 4 ч':older?(aligned?'4 ч по сигналу':'4 ч против сигнала'):
+      p.current?'По свечам':'Снимок в истории';
+    text('siBriefChip',chip);
+    $('siBriefChip').className=v.guardBeyond?'siCaution':older?(aligned?'siAgree':'siCaution'):'';
+    const lines=[];
+    if(v.guardBeyond){
+      lines.push('Закрытие 15 мин вышло за защитную границу 4 ч. Слом на 4 ч пока не подтверждён.');
+    }else if(older){
+      const trend=older===1?'восходящая':'нисходящая';
+      lines.push('На 4 ч структура '+trend+(one===-older?', на 1 ч движение встречное.':
+        one===older?', на 1 ч направление совпадает.':'.'));
+    }else if(motion){
+      lines.push(motion.move<0?'Последние 15 минут цена шла против сигнала.':
+        motion.move===0?'Последнее закрытие 15 мин совпало с предыдущим.':
+        motion.label==='Замедление'?'Движение по сигналу замедлилось на 15 мин.':
+        motion.label==='Ускорение'?'Движение по сигналу ускорилось на 15 мин.':
+        'Последние 15 минут цена двигалась в сторону сигнала.');
+    }
+    if(!route.valid)lines.push(d>0?'Для лонга нужна цель выше цены оценки.':'Для шорта нужна цель ниже цены оценки.');
+    else if(a?.here)lines.push('Цена на уровне '+money(a.level)+'.');
+    else if(a?.obstacle){
+      const kind=a.tags.includes('zone')?(d>0?'сопротивления':'поддержки'):(d>0?'локального максимума':'локального минимума');
+      lines.push('До '+kind+' '+money(a.level)+' осталось '+pct(a.gap)+'.');
+    }else if(a?.atGoal)lines.push('Выбранная цель совпадает с часовым уровнем '+money(a.level)+'.');
+    else if(a&&!a.ahead)lines.push('Цена уже '+(d>0?'выше':'ниже')+' уровня '+money(a.level)+'.');
+    else if(route.now.hours)lines.push('Между ценой и целью нет отмеченных часовых уровней.');
+    else lines.push('Для проверки пути к цели не хватает закрытых часовых свечей.');
+    const r=route.valid&&a?.r;
+    if(r?.streak>0){
+      const ended='За уровнем '+(r.streak===1?'закрылась одна свеча 15 мин':
+        'подряд '+r.streak+' '+plural(r.streak,'закрытие','закрытия','закрытий')+' по 15 мин');
+      lines.push(ended+(a.obstacle?', цена уже вернулась.':'.'));
+    }
+    else if(r?.last&&a?.obstacle){
+      if(r.last.kind==='wick')lines.push('Последняя попытка на 15 мин закончилась проколом и возвратом.');
+      else if(r.last.kind==='return')lines.push('После прохода цена вернулась на прежнюю сторону.');
+      else if(r.n>1)lines.push('Уровня уже касались повторно.');
+    }
+    if(goals?.seen)lines.push('Цена уже достигала цели из «Обзора».');
+    else if(plan.targetSeen&&route.valid)lines.push('Цена уже достигала выбранной цели.');
+    else if(plan.stopSeen&&plan.now)lines.push('После сигнала цена уже касалась выбранного стопа.');
+    else if(route.valid&&goals&&Math.abs(goals.old-p.target)<v.tick/2&&goals.now>0)
+      lines.push('Пройдено '+portion(goals.now)+' пути до цели из «Обзора».');
+    else if(plan.now&&plan.before&&plan.now.ratio<1&&plan.before.ratio>=1&&
+        R.farther(d,x,p.target,p.risk))lines.push('Теперь до стопа дальше, чем до цели.');
+    text('siBriefText',lines.join(' '));
+    text('siRouteHint',!route.valid?'Проверь цель':!route.now.hours?'Мало данных':
+      route.count?route.count+' '+plural(route.count,'уровень','уровня','уровней')+' до цели':
+      a?.here?'На уровне':a?.atGoal?'На цели':'Нет на пути');
+    text('siGoalsHint',!goals?'По сценарию':goals.seen?'Уже касались':
+      'До цели обзора '+pct(goals.left));
+  }
+  function renderGoals(){
+    const {p,goals,tick}=ctx;
+    const usePlan=$('siGoalBasis').value==='scenario';
+    const gain=100*p.d*(p.target-p.price)/p.price;
+    const pair=usePlan?R.goals(p,gain,tick):goals;
+    const grid=$('siGoalGrid');
+    grid.innerHTML='';
+    hide('siTravel',!pair);
+    text('siGoalNote','');
+    if(!pair){
+      text('siGoalText',usePlan?'Задай достижимую по направлению сигнала цену цели в сценарии.':
+        'Укажи цель в «Обзоре» или выбери расстояние сценария.');
+      return;
+    }
+    const {old,fresh,pct:percent,seen,left,now,best}=pair;
+    const box=(label,target,info)=>'<div><small>'+label+'</small><b>'+(target?money(target):'—')+'</b><span>'+info+'</span></div>';
+    grid.innerHTML=box('От входа '+money(p.open),old,seen?'Уже касались':pct(left)+' от цены оценки')+
+      box('От цены '+money(p.price),fresh,fresh?pct(p.d*100*(fresh-p.price)/p.price)+' от цены оценки':'За пределами цены');
+    text('siTravelNow',now<0?'Против сигнала '+portion(-now):'Пройдено '+portion(now));
+    text('siTravelPeak','Максимум пути '+portion(best));
+    $('siTravelBest').style.width=width(best);
+    $('siTravelFill').style.width=width(now);
+    let note=seen?(left>0?'После касания цена вернулась. До прежней цели снова '+pct(left)+'.':
+      'Цена уже достигала первой цели.'):'До первой цели осталось '+pct(left)+'.';
+    if(fresh){
+      const delta=p.d*(fresh-old);
+      note+=Math.abs(delta)<tick/2?' Обе цены совпадают.':' Новая цель на '+money(Math.abs(delta))+' USDT '+
+        (delta>0?'дальше':'ближе')+' по ходу движения.';
+    }
+    text('siGoalText',note);
+    text('siGoalNote',(usePlan?'Текущее расстояние до выбранной цели':'Процент из «Обзора»')+
+      ' ('+pct(percent)+') применён к обеим ценам с округлением до шага биржи. '+
+      'Путь и касания считаются от входа к первой цели. Срок и исходы сценария ниже не меняются.');
+  }
+  function renderRoute(){
+    const {p,route}=ctx;
+    const {entries,valid}=route,d=p.d;
+    const a=entries.find(x=>x.level===choice)??entries[0];
+    if(choice!==null&&choice!==a?.level){choice=null;mode=''}
+    text('siRoadTitle',d>0?'Путь к цели вверх':'Путь к цели вниз');
+    text('siRoadStats',valid?'До цели '+pct((p.target-p.price)*100/p.price):'Проверь цену цели');
+    hide('siRoadPlot',!valid);
+    text('siRoadStart',(p.current?'Сейчас ':'Снимок ')+money(p.price));
+    text('siRoadEnd',valid?'Цель '+money(p.target):'');
+    $('siRoadDots').innerHTML=entries.filter(x=>x.obstacle).map(x=>
+      '<i class="'+(a===x?'chosen':'')+'" style="left:'+width(100*(x.level-p.price)/(p.target-p.price))+'"></i>').join('');
+    const list=$('siRoadLevels');
+    const html=entries.map((x,j)=>{
+      const tag=x.here?'На уровне':x.atGoal?'На цели':x.ahead?'Через '+pct(x.gap):'Позади · '+pct(x.gap);
+      return '<button type="button" data-row="'+j+'" aria-pressed="'+(x===a)+'">'+
+        '<b>'+money(x.level)+'</b><span>'+description(x,d)+'</span><span>'+tag+'</span></button>';
+    }).join('');
+    if(list.innerHTML!==html){
+      const focused=document.activeElement,idx=focused?.getAttribute?.('data-row');
+      list.innerHTML=html;
+      if(idx!=null&&list.children?.[idx])list.children[idx].focus({preventScroll:true});
+    }
+    const note=[];
+    if(!route.now.hours)note.push('Не хватает двух последних закрытых часов.');
+    else if(!route.now.zones)note.push('Для зоны 1 ч нужна более длинная история.');
+    if(!route.before.hours)note.push('Для момента входа часовые уровни недоступны.');
+    else if(!route.before.zones)note.push('Зона на момент входа недоступна.');
+    if(!entries.length&&route.now.hours)note.push('Среди проверенных уровней нет подходящих. Это не гарантирует свободный путь.');
+    text('siRoadNote',note.join(' '));hide('siRoadNote',!note.length);
+    hide('siTouchLog',!a);
+    if(!a){abort();return}
+    const r=a.r;
+    text('siTouchTitle',money(a.level)+' · '+react(r));
+    text('siTouchFrom','Отсчёт с '+when(a.known));
+    let msg='';
+    if(r){
+      if(r.first!==null)msg='Первое касание в свече '+interval(r.first)+'. ';
+      if(r.n>1)msg+='Повторных подходов · '+(r.n-1)+'. ';
+      if(r.last&&r.last.t!==r.first)msg+='Последнее событие в свече '+interval(r.last.t)+'.';
+      if(!r.bars.length)msg='С начала наблюдения ещё нет закрытых 15 мин.';
+      else if(!msg)msg='Проверены закрытия по '+when(r.end)+'.';
+    }else msg='Нельзя установить последовательность касаний.';
+    text('siTouchFacts',msg);
+    const windows=R.windows(p,a);
+    const select=$('siMinuteSelect');
+    if(!windows.some(w=>w.kind===mode))mode='';
+    const options=windows.map(w=>'<option value="'+w.kind+'">'+
+      ({closed:'Последняя свеча',event:'У уровня',live:'Текущая свеча'}[w.kind])+' · '+when(w.start)+'</option>').join('');
+    if(select.innerHTML!==options)select.innerHTML=options;
+    if(windows.length)select.value=mode||windows[0].kind;
+    select.hidden=!windows.length;
+    minutes();
+  }
+  $('siRoadLevels').onclick=e=>{
+    const i=e.target.closest('button')?.getAttribute('data-row');
+    if(!ctx||i==null||!ctx.route.entries[i])return;
+    choice=ctx.route.entries[i].level;mode='';renderRoute();
+  };
+  function minuteMessage(msg,retry=false){
+    hide('siMinuteRetry',!retry);text('siMinuteText',msg);
+    $('siMinuteStrip').innerHTML='';hide('siMinuteStrip',true);
+  }
+  function drawMinutes(bars,w,a,d){
+    const data=SituationMinute.read({...w,level:a.level,d,bars});
+    if(!data){
+      minuteMessage('Минутные данные расходятся со свечой 15 мин. Сравнение скрыто.');
+      return;
+    }
+    const {count,beyond,confirmed,passed,firstAt,pierce,touch}=data;
+    const label='Минутных закрытий за уровнем — '+beyond+' из '+count+'. ';
+    let result=confirmed===null?'Свеча 15 мин ещё открыта.':
+      confirmed?'Закрытие 15 мин подтвердило проход.':
+      beyond?'К закрытию 15 мин проход не сохранился.':
+      pierce?'Был прокол без закрытия за уровнем.':touch?'Было только касание.':'Прохода не было.';
+    if(confirmed===null&&!beyond&&pierce)result='Прокол без закрытия за уровнем. '+result;
+    if(confirmed===null&&beyond&&!passed)result='По последнему закрытию проход не удержался. '+result;
+    if(firstAt)result+=' Первое закрытие за уровнем в '+clock(firstAt)+'.';
+    minuteMessage(label+result);
+    hide('siMinuteStrip',false);
+    $('siMinuteStrip').innerHTML=Array.from({length:15},(_,j)=>{
+      const b=bars[j];
+      return b?'<i class="'+(d*(b.c-a.level)>0?'beyond':'inside')+'" title="'+clock(b.t+M)+' · '+money(b.c)+'"></i>':'<i></i>';
+    }).join('');
+  }
+  function minutes(){
+    if(!ctx||view!=='Route'||document.hidden){abort();return}
+    const {p,route,key,symbol}=ctx;
+    const a=route.entries.find(x=>x.level===choice)??route.entries[0];
+    const windows=R.windows(p,a);
+    const w=windows.find(x=>x.kind===mode)??windows[0];
+    if(!w){
+      abort();minuteMessage(a?.r?'Ждём первую полную минуту.':'Нет непрерывной истории 15 мин.');return;
+    }
+    const id=[symbol,w.start,w.end].join('/');
+    if(request&&request.id!==id)abort();
+    if(cache.has(id)){drawMinutes(cache.get(id),w,a,p.d);return}
+    if(request)return;
+    const until=Math.max(rateUntil,retryAfter);
+    if(Date.now()<until){minuteMessage('Запросы минутных свечей на паузе до '+clock(until,true)+'.',true);return}
+    minuteMessage('Проверяем закрытые минуты Binance Spot…');
+    const req=request={id,controller:new AbortController()};
+    SituationMinute.load({symbol,start:w.start,end:w.end,hosts,signal:req.controller.signal}).then(bars=>{
+      if(req!==request||key!==ctx?.key)return;
+      request=null;
+      if(cache.size>=12)cache.delete(cache.keys().next().value);
+      cache.set(id,bars);
+      minutes();
+    }).catch(err=>{
+      if(req!==request)return;
+      request=null;
+      retryAfter=err?.retryAt||Date.now()+15000;
+      minuteMessage('Нет проверенных минутных свечей. Повторить можно после '+clock(retryAfter,true)+'.',true);
+    });
+  }
+  function renderDrawer(){
+    if(view==='Route')renderRoute();
+    if(view==='Goals')renderGoals();
+  }
+  function show({key,p,pct:percent,tick,hourly,quarters,older,one,motion,symbol,guardBeyond}){
+    if(ctx&&ctx.key!==key){clear();$('siGoalBasis').value='overview'}
+    const route=R.inspect({p,tick,hourly,quarters});
+    if(!route){clear();return}
+    ctx={key,p,route,tick,goals:R.goals(p,percent,tick),older,one,motion,symbol,guardBeyond};
+    overview(ctx);renderDrawer();hide('siBrief',false);
+  }
+  return {show,clear};
+}
+
+// SPDX-License-Identifier: MPL-2.0
+'use strict';
 function createSituation({archiveSeries,getArchive,dailySources}){
   const Q=900000,H=4*Q,dayMs=24*H,drafts=new Map();
   const goal=$('siGoal'),stop=$('siStop'),hours=$('siHours'),amp=$('siAmplitude');
@@ -3268,6 +3899,7 @@ function createSituation({archiveSeries,getArchive,dailySources}){
   const trend=d=>d>0?'Рост':d<0?'Снижение':'Неясно';
   const colored=(text,d)=>'<span class="'+cls(d)+'">'+text+'</span>';
   const increment=x=>Number.isFinite(x)&&x>0?String(Number((Math.round(x/market.tick)*market.tick).toFixed(8))).replace('.',','):'';
+  const brief=createSituationBrief();
   let selected=null,cursor=null,current=null,point=null,timer;
   let job=null,lastBars=null,forecast=null,retry=0;
   let uiDraft=null;
@@ -3514,6 +4146,7 @@ function createSituation({archiveSeries,getArchive,dailySources}){
   }
   function hide(){
     if(!current)return;
+    brief.clear();hideEl('siChanged',true);
     current=null;point=null;fixedLatest=false;clearTimeout(timer);cancel();showBreak(null);
     structure?.observe(null);
   }
@@ -3538,6 +4171,7 @@ function createSituation({archiveSeries,getArchive,dailySources}){
     const initialStop=ReviewData.entryZones(m,index,target?.price??m.b[index].o,market.tick)?.stop;
     current={key,m,index,target,initialStop};
     if(selected!==key){
+      hideEl('siChanged',true);
       selected=key;cursor=null;fixedLatest=false;cancel();
       hideEl('siPinStorage',true);
       if(!drafts.has(key)){
@@ -3556,8 +4190,11 @@ function createSituation({archiveSeries,getArchive,dailySources}){
     if(!current)return;
     clearTimeout(timer);
     const {m,index}=current,step=TR.intervals[tf];
+    const previous=point?.price;
     point=Situation.checkpoint(m,index,step,cursor,Date.now(),market.errors[tf]);
+    if(previous!==point?.price)hideEl('siChanged',true);
     if(!point||point.stale){
+      brief.clear();hideEl('siChanged',true);
       hideEl('siContent',true);put('siState','Ждём свежие котировки');put('siTime','Оценка временно скрыта');
       structure?.observe(null);cancel();showBreak(null);return;
     }
@@ -3794,38 +4431,66 @@ function createSituation({archiveSeries,getArchive,dailySources}){
         ' с '+fmt(plan.before.ratio)+'× до '+fmt(plan.now.ratio)+'×.');
     }
     if(!plan.now)risk.push('Цель и стоп не соответствуют цене оценки.');
-    else if(plan.now.ratio<1)risk.push('До стопа дальше, чем до цели.');
+    else if(SituationRoute.farther(d,price,target,point.risk))risk.push('До стопа дальше, чем до цели.');
     if(!support.length)support.push('Явных подтверждений по доступным данным нет.');
     if(!risk.length)risk.push('Направленное преимущество статистически не установлено.');
+    // Use only snapshots already in the chart or its in-memory archive.
+    // The optional minute comparison has its own lifecycle and failure handling.
+    const available=k=>[canUse(k)?market.model[k]:null,archiveSeries(market.symbol,k,false)?.series].filter(Boolean);
+    try{
+      brief.show({key:current.key,p:point,pct:current.target?.pct,tick:market.tick,symbol:market.symbol,
+        hourly:available('1h'),quarters:available('15m'),motion,
+        guardBeyond:l?.signed_distance_to_guard_pct<0,older:older?.confirmed.d,one:snapshot?.frames[4]?.confirmed.d});
+    }catch(error){
+      brief.clear();console.warn('Сводка ситуации недоступна',error);
+    }
     put('siFor',d>0?'В пользу лонга':'В пользу шорта');
     const list=items=>items.map(s=>'<li>'+s+'</li>').join('');
     $('siSupport').innerHTML=list(support);$('siRisks').innerHTML=list(risk);
   }
+  // Compare both presets at the same quote. This note belongs to the click,
+  // not later changes in the market or in the selected replay checkpoint.
+  function remember(){
+    return point&&!point.stale?{now:point.plan?.now,hours:hours.value}:null;
+  }
+  function changes(prev){
+    const a=prev?.now,b=point?.plan?.now;
+    if(!a||!b||point.stale){hideEl('siChanged',true);return}
+    const parts=[];
+    if(pct(a.gain)!==pct(b.gain))parts.push('До цели '+pct(a.gain)+' → '+pct(b.gain));
+    if(pct(a.risk)!==pct(b.risk))parts.push('До стопа '+pct(a.risk)+' → '+pct(b.risk));
+    if(prev.hours!==hours.value)parts.push('Срок '+prev.hours+' → '+hours.value+' ч');
+    put('siChanged',parts.join(' · '));
+    hideEl('siChanged',!parts.length);
+  }
   function edit(){
+    hideEl('siChanged',true);
     if(!current)return;
     Object.assign(uiDraft,{goal:goal.value,stop:stop.value,manual:true,term:hours.value});
     setup();updatePlan();
   }
   goal.oninput=stop.oninput=edit;
-  hours.onchange=()=>{uiDraft.term=hours.value;updatePlan()};
+  hours.onchange=()=>{hideEl('siChanged',true);uiDraft.term=hours.value;updatePlan()};
   amp.oninput=()=>{uiDraft.amp=amp.value;amplitude()};
   $('siSymmetric').onclick=()=>{
     if(!point||point.stale)return;
     const {d,price}=point;
+    const prev=remember();
     const shift=price*({'15m':.005,'1h':.01,'4h':.02}[tf]);
     goal.value=increment(price+d*shift);stop.value=increment(price-d*shift);
     hours.value={'15m':'3','1h':'6','4h':'12'}[tf];
     amp.value={'15m':'0,5','1h':'1','4h':'2'}[tf];uiDraft.amp=amp.value;
-    edit();
+    edit();changes(prev);
   };
   $('siImport').onclick=()=>{
     const draft=touchPanel.draft(market.symbol);
     if(!draft)return;
-    goal.value=draft.goal;stop.value=draft.stop;hours.value=draft.term;edit();
+    const prev=remember();
+    goal.value=draft.goal;stop.value=draft.stop;hours.value=draft.term;edit();changes(prev);
   };
-  $('siReset').onclick=()=>{uiDraft.manual=false;setup();updatePlan()};
-  $('siStep').oninput=()=>{fixedLatest=false;cursor=Number($('siStep').value);renderPoint()};
-  $('siLive').onclick=()=>{cursor=null;renderPoint()};
+  $('siReset').onclick=()=>{const prev=remember();uiDraft.manual=false;setup();updatePlan();changes(prev)};
+  $('siStep').oninput=()=>{hideEl('siChanged',true);fixedLatest=false;cursor=Number($('siStep').value);renderPoint()};
+  $('siLive').onclick=()=>{hideEl('siChanged',true);cursor=null;renderPoint()};
   document.addEventListener('visibilitychange',()=>{if(current)renderPoint()});
   return {show,hide,planEdited};
 }

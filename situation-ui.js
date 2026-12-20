@@ -13,6 +13,7 @@ function createSituation({archiveSeries,getArchive,dailySources}){
   const trend=d=>d>0?'Рост':d<0?'Снижение':'Неясно';
   const colored=(text,d)=>'<span class="'+cls(d)+'">'+text+'</span>';
   const increment=x=>Number.isFinite(x)&&x>0?String(Number((Math.round(x/market.tick)*market.tick).toFixed(8))).replace('.',','):'';
+  const brief=createSituationBrief();
   let selected=null,cursor=null,current=null,point=null,timer;
   let job=null,lastBars=null,forecast=null,retry=0;
   let uiDraft=null;
@@ -259,6 +260,7 @@ function createSituation({archiveSeries,getArchive,dailySources}){
   }
   function hide(){
     if(!current)return;
+    brief.clear();hideEl('siChanged',true);
     current=null;point=null;fixedLatest=false;clearTimeout(timer);cancel();showBreak(null);
     structure?.observe(null);
   }
@@ -283,6 +285,7 @@ function createSituation({archiveSeries,getArchive,dailySources}){
     const initialStop=ReviewData.entryZones(m,index,target?.price??m.b[index].o,market.tick)?.stop;
     current={key,m,index,target,initialStop};
     if(selected!==key){
+      hideEl('siChanged',true);
       selected=key;cursor=null;fixedLatest=false;cancel();
       hideEl('siPinStorage',true);
       if(!drafts.has(key)){
@@ -301,8 +304,11 @@ function createSituation({archiveSeries,getArchive,dailySources}){
     if(!current)return;
     clearTimeout(timer);
     const {m,index}=current,step=TR.intervals[tf];
+    const previous=point?.price;
     point=Situation.checkpoint(m,index,step,cursor,Date.now(),market.errors[tf]);
+    if(previous!==point?.price)hideEl('siChanged',true);
     if(!point||point.stale){
+      brief.clear();hideEl('siChanged',true);
       hideEl('siContent',true);put('siState','Ждём свежие котировки');put('siTime','Оценка временно скрыта');
       structure?.observe(null);cancel();showBreak(null);return;
     }
@@ -539,38 +545,66 @@ function createSituation({archiveSeries,getArchive,dailySources}){
         ' с '+fmt(plan.before.ratio)+'× до '+fmt(plan.now.ratio)+'×.');
     }
     if(!plan.now)risk.push('Цель и стоп не соответствуют цене оценки.');
-    else if(plan.now.ratio<1)risk.push('До стопа дальше, чем до цели.');
+    else if(SituationRoute.farther(d,price,target,point.risk))risk.push('До стопа дальше, чем до цели.');
     if(!support.length)support.push('Явных подтверждений по доступным данным нет.');
     if(!risk.length)risk.push('Направленное преимущество статистически не установлено.');
+    // Use only snapshots already in the chart or its in-memory archive.
+    // The optional minute comparison has its own lifecycle and failure handling.
+    const available=k=>[canUse(k)?market.model[k]:null,archiveSeries(market.symbol,k,false)?.series].filter(Boolean);
+    try{
+      brief.show({key:current.key,p:point,pct:current.target?.pct,tick:market.tick,symbol:market.symbol,
+        hourly:available('1h'),quarters:available('15m'),motion,
+        guardBeyond:l?.signed_distance_to_guard_pct<0,older:older?.confirmed.d,one:snapshot?.frames[4]?.confirmed.d});
+    }catch(error){
+      brief.clear();console.warn('Сводка ситуации недоступна',error);
+    }
     put('siFor',d>0?'В пользу лонга':'В пользу шорта');
     const list=items=>items.map(s=>'<li>'+s+'</li>').join('');
     $('siSupport').innerHTML=list(support);$('siRisks').innerHTML=list(risk);
   }
+  // Compare both presets at the same quote. This note belongs to the click,
+  // not later changes in the market or in the selected replay checkpoint.
+  function remember(){
+    return point&&!point.stale?{now:point.plan?.now,hours:hours.value}:null;
+  }
+  function changes(prev){
+    const a=prev?.now,b=point?.plan?.now;
+    if(!a||!b||point.stale){hideEl('siChanged',true);return}
+    const parts=[];
+    if(pct(a.gain)!==pct(b.gain))parts.push('До цели '+pct(a.gain)+' → '+pct(b.gain));
+    if(pct(a.risk)!==pct(b.risk))parts.push('До стопа '+pct(a.risk)+' → '+pct(b.risk));
+    if(prev.hours!==hours.value)parts.push('Срок '+prev.hours+' → '+hours.value+' ч');
+    put('siChanged',parts.join(' · '));
+    hideEl('siChanged',!parts.length);
+  }
   function edit(){
+    hideEl('siChanged',true);
     if(!current)return;
     Object.assign(uiDraft,{goal:goal.value,stop:stop.value,manual:true,term:hours.value});
     setup();updatePlan();
   }
   goal.oninput=stop.oninput=edit;
-  hours.onchange=()=>{uiDraft.term=hours.value;updatePlan()};
+  hours.onchange=()=>{hideEl('siChanged',true);uiDraft.term=hours.value;updatePlan()};
   amp.oninput=()=>{uiDraft.amp=amp.value;amplitude()};
   $('siSymmetric').onclick=()=>{
     if(!point||point.stale)return;
     const {d,price}=point;
+    const prev=remember();
     const shift=price*({'15m':.005,'1h':.01,'4h':.02}[tf]);
     goal.value=increment(price+d*shift);stop.value=increment(price-d*shift);
     hours.value={'15m':'3','1h':'6','4h':'12'}[tf];
     amp.value={'15m':'0,5','1h':'1','4h':'2'}[tf];uiDraft.amp=amp.value;
-    edit();
+    edit();changes(prev);
   };
   $('siImport').onclick=()=>{
     const draft=touchPanel.draft(market.symbol);
     if(!draft)return;
-    goal.value=draft.goal;stop.value=draft.stop;hours.value=draft.term;edit();
+    const prev=remember();
+    goal.value=draft.goal;stop.value=draft.stop;hours.value=draft.term;edit();changes(prev);
   };
-  $('siReset').onclick=()=>{uiDraft.manual=false;setup();updatePlan()};
-  $('siStep').oninput=()=>{fixedLatest=false;cursor=Number($('siStep').value);renderPoint()};
-  $('siLive').onclick=()=>{cursor=null;renderPoint()};
+  $('siReset').onclick=()=>{const prev=remember();uiDraft.manual=false;setup();updatePlan();changes(prev)};
+  $('siStep').oninput=()=>{hideEl('siChanged',true);fixedLatest=false;cursor=Number($('siStep').value);renderPoint()};
+  $('siLive').onclick=()=>{hideEl('siChanged',true);cursor=null;renderPoint()};
   document.addEventListener('visibilitychange',()=>{if(current)renderPoint()});
   return {show,hide,planEdited};
 }

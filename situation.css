@@ -134,3 +134,79 @@
  .siShares .statsTable :is(th,td){padding:6px 3px;font-size:12px}
  #siFixed .siTable thead th{font-size:11px}
 }
+
+/* Stage 17. Keep the two optional views inside the situation panel. */
+#siBrief{padding:14px 16px 12px;border:1px solid #354467;border-radius:11px;margin:12px 0;background:linear-gradient(115deg,#182339,#141e2e 80%);--aqua:#78dccc;--violet:#b8b2fd;--honey:#ffd18c}
+#siBrief .siHeading{gap:4px 10px}
+#siBriefTitle{display:flex;align-items:center;gap:8px;letter-spacing:-.12px}
+#siBriefTitle svg{color:var(--violet)}
+#siBriefChip{display:inline-flex;align-items:center;gap:6px;border-radius:5px;color:#c9d4e5;background:#23314b;font-size:11px;font-weight:550;padding:3px 8px}
+#siBriefChip.siAgree{color:var(--aqua);background:#143439}
+#siBriefChip.siCaution{color:var(--honey);background:#382f27}
+#siBriefText{font-size:14px;line-height:1.55;margin:7px 0 11px;color:#e2ebfb;text-wrap:pretty}
+.siRouteTabs,#siGoalGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+#siBrief .siRouteTabs button{position:relative;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:3px 8px;line-height:1.48;padding:9px 31px 9px 11px;background:#101a2b;color:var(--ink);border:1px solid #31425e;border-radius:8px;text-align:left;min-width:0}
+#siBrief .siRouteTabs button::after{content:'';position:absolute;right:13px;width:6px;height:6px;border:solid var(--violet);border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg)}
+#siBrief .siRouteTabs button[aria-expanded=true]::after{transform:translateY(2px) rotate(225deg)}
+#siBrief .siRouteTabs button[aria-expanded=true],#siBrief .siRouteTabs button:hover,#siBrief #siRoadLevels button[aria-pressed=true]{border-color:#8885d2;background:#242c4d}
+#siBrief button:focus-visible,#siBrief select:focus-visible{outline:2px solid var(--sel);outline-offset:3px}
+#siBrief .siRouteTabs span{font-size:13px;font-weight:600}
+#siBrief .siRouteTabs strong{color:#c3bffe;font-weight:500;overflow-wrap:anywhere}
+#siBrief .siDrawer{margin-top:13px;padding:13px 0 1px;border-top:1px solid #33425f}
+#siBrief .siDrawer>div+small:not([hidden]){margin-top:8px}
+#siRoadPlot{padding:1px 11px 10px;overflow:hidden}
+#siRoadPlot .siHeading{color:#c2d1e8;font-size:12px}
+.siRoadLine{height:3px;border-radius:6px;margin:19px 2px 12px;background:linear-gradient(90deg,#aaa3ff,#699ca6);position:relative}
+.siRoadLine i,.siRoadLine::after,.siRoadLine::before{display:block;position:absolute;top:50%;content:'';width:9px;height:9px;background:var(--honey);border:2px solid #182339;transform:translate(-50%,-50%) rotate(45deg);border-radius:1px}
+.siRoadLine i.chosen{z-index:1;box-shadow:0 0 0 3px #ffd18c40;width:12px;height:12px}
+.siRoadLine::before,.siRoadLine::after{border-radius:50%;width:13px;height:13px;transform:translate(-50%,-50%)}
+.siRoadLine::before{left:0;background:var(--violet)}
+.siRoadLine::after{left:100%;background:var(--aqua)}
+#siRoadLevels{display:grid;gap:5px}
+#siBrief #siRoadLevels button{display:grid;grid-template-columns:100px 1fr auto;align-items:center;min-height:36px;gap:2px 9px;width:100%;padding:7px 10px;background:#111b2c;color:#b8c9e2;border-radius:7px;border:1px solid #30405b;font-size:12px;text-align:left;white-space:normal}
+#siBrief #siRoadLevels button:hover{border-color:var(--violet)}
+#siRoadLevels b{font-size:14px;color:var(--ink);font-weight:600}
+#siRoadLevels button span:last-child{text-align:right;color:#e0e5f6}
+#siTouchLog{background:#0e1929;padding:12px 13px;border-radius:8px;margin-top:10px}
+#siTouchTitle{color:var(--honey)}
+#siTouchFacts,#siMinuteText,#siGoalText{color:#d8e3f6;line-height:1.55;margin-top:5px}
+.siMinuteTop{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;border-top:1px solid var(--line);margin-top:11px;padding-top:10px;gap:6px}
+#siBrief :is(.siMinuteTop label,.siDrawer>div>label){display:flex;align-items:center;gap:6px;flex-wrap:wrap;color:var(--ink);font-size:13px;min-width:0}
+#siBrief select{background:#1b293e;border-radius:6px;border:1px solid #394866;color:#dce5ff;min-width:0;max-width:100%;padding:5px 8px;font-size:12px}
+#siMinuteStrip{display:grid;grid-template-columns:repeat(15,1fr);gap:3px;margin:10px 0 6px}
+#siMinuteStrip i{height:7px;border-radius:2px;background:#26344b}
+#siMinuteStrip i.inside{background:#7d92ac}
+#siMinuteStrip i.beyond{background:var(--aqua)}
+#siMinuteRetry{margin-top:7px}
+#siGoalGrid{margin:12px 0 6px}
+#siGoalGrid>div{border:1px solid #364361;border-radius:8px;padding:10px 12px;background:#101a2a;overflow-wrap:anywhere}
+#siGoalGrid b{font-size:19px;letter-spacing:-.3px;font-weight:600;display:block;margin:3px 0;color:var(--honey)}
+#siGoalGrid>div+div b{color:var(--aqua)}
+#siGoalGrid span,#siTravel{font-size:12px;color:#d4def2}
+#siTravel{padding:5px 0}
+#siTravelPeak{color:#c7c4f8}
+.siTravelTrack{position:relative;height:7px;border-radius:6px;background:#334261;overflow:hidden;margin-top:6px}
+.siTravelTrack i{position:absolute;height:100%;background:#726ba7;border-radius:5px}
+#siTravelFill{background:#b4adff}
+#situationPane #siChanged{color:#f6cb8d;padding:5px 0}
+@media(max-width:720px){
+ #siBrief{padding:11px}
+ #siBriefText{font-size:13px}
+ #siBrief .siRouteTabs button{flex-direction:column;justify-content:center;align-items:flex-start;padding:8px 22px 8px 9px}
+ #siBrief .siRouteTabs button::after{right:10px}
+ #siBrief .siRouteTabs span{font-size:12px}
+ #siBrief .siRouteTabs strong{font-size:11px}
+ #siBrief #siRoadLevels button{grid-template-columns:minmax(0,1fr) auto;gap:1px 6px;padding:7px 9px}
+ #siRoadLevels span:nth-child(2){grid-column:1/-1;grid-row:2}
+ #siBrief select{min-height:32px}
+ #siGoalGrid>div{padding:9px}
+ #siGoalGrid b{font-size:16px}
+ #siTouchLog{padding:10px}
+ .siRouteTabs,#siGoalGrid{gap:6px}
+}
+@media(max-width:370px){
+ #siBriefTitle{font-size:13px!important}
+ #siBrief .siRouteTabs{grid-template-columns:1fr}
+ #siBrief .siRouteTabs button{flex-direction:row;align-items:center;justify-content:space-between}
+ #siBrief #siGoalGrid{grid-template-columns:1fr}
+}

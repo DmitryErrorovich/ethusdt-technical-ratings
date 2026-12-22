@@ -20,8 +20,15 @@ if(process.argv.includes('--web')){
     .replace('<!-- STRUCTURE_PANEL -->',()=>read('market/overlay.html'))
     .replace('</head>',()=>'<script>\n'+read('market/overlay.js')+'\n</script>\n</head>')
     .replace('<main id="viewer">',()=>'<main id="viewer">'+nav('ratings'));
-  fs.writeFileSync(out+'/index.html',web);
-  fs.writeFileSync(out+'/market.html',read('market/index.html').replace('<!-- navigation -->',()=>nav('market')));
+  // The standalone HTML stays self-contained. Both web pages share the same tab icon.
+  for(const name of ['favicon.ico','favicon.svg']) fs.copyFileSync(__dirname+'/'+name,out+'/'+name);
+  const withFavicon=page=>page
+    .replace("default-src 'none';", "default-src 'none'; img-src 'self';")
+    .replace('<title>', '<link rel="icon" href="/favicon.ico?v=1" sizes="16x16 32x32 48x48 64x64">\n'+
+      '<link rel="icon" href="/favicon.svg" type="image/svg+xml" sizes="any">\n<title>');
+  fs.writeFileSync(out+'/index.html',withFavicon(web));
+  const market=read('market/index.html').replace('<!-- navigation -->',()=>nav('market'));
+  fs.writeFileSync(out+'/market.html',withFavicon(market));
   fs.writeFileSync(out+'/market.css',read('market/nav.css')+read('market/ui.css'));
   fs.writeFileSync(out+'/market.js',read('market/ui.js'));
   fs.writeFileSync(__dirname+'/cloud-build.json',JSON.stringify({built:Date.now()}));

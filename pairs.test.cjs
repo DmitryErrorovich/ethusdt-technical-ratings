@@ -635,3 +635,53 @@ test('situation summary stays descriptive, opens one drawer at a time and keeps 
   assert.ok(nodes.siBrief.hidden&&nodes.siRouteView.hidden);
   assert.deepEqual(structuredClone(run('market.model')),before);
 });
+
+test('entry check is opt-in and keeps the pinned plan separate from edits',async()=>{
+  const {nodes:n,run,requests}=viewer({trend:true,hosted:true});
+  run('Date.now=()=>'+now);
+  await settled();n.review.onclick();await settled();
+  const trade=run('market.model[tf].trades.findLast(t=>t.end-t.start>=3)');
+  run('review.select('+trade.start+',true)');
+  n.reviewSituation.onclick();await settled();
+  const snapshot=structuredClone(run('market.model')),count=requests.length;
+  const input=(key,v)=>{n[key].value=String(v);n[key].oninput()};
+  assert.equal(n.siQuality.open,false);
+  input('siGoal',trade.open+trade.d*150);
+  input('siStop',trade.open-trade.d*50);
+  input('siMinR',1);
+  n.siQuality.open=true;n.siQuality.ontoggle();
+  assert.match(n.siCheckNew.textContent,/Не указаны расходы/);
+  input('siFee',0);input('siSlip',0);
+  assert.match(n.siCheckNew.textContent,/Условие выполнено/);
+  n.siPin.onclick();
+  assert.equal(n.siCheckPinGroup.hidden,false);
+  const pinned=n.siCheckPin.textContent;
+  assert.equal(pinned,n.siCheckNew.textContent);
+  input('siGoal',trade.open+trade.d*10);
+  assert.match(n.siCheckNew.textContent,/Условие не выполнено/);
+  assert.equal(n.siCheckPin.textContent,pinned);
+  n.siUnpin.onclick();assert.equal(n.siCheckPinGroup.hidden,true);
+  assert.deepEqual(structuredClone(run('market.model')),snapshot);
+  assert.equal(requests.length,count);
+});
+
+test('triangle distances use the chart cutoff and hide on a break or unavailable data',async()=>{
+  const {nodes:n,run,requests}=viewer({hosted:true});
+  await settled();
+  const bars=Array.from({length:24},(_,i)=>({t:i*intervals['15m'],o:100,c:100,h:101,l:99,v:3}));
+  bars[4].h=110;bars[9].l=90;bars[14].h=107;bars[19].l=94;
+  // A break on the live candle must only appear after it closes.
+  bars[23].h=121;bars[23].c=120;
+  run('market.model[tf]={...market.model[tf],live:true,b:'+JSON.stringify(bars)+
+    ',rows:market.model[tf].rows.slice(0,24)};figureCache=null;draw()');
+  const count=requests.length;
+  n.figureKind.value='triangle';n.figures.onclick();
+  const line=()=>n.figureInfo.textContent;
+  assert.match(line(),/Путь к расчётной вершине 57,3% · ширина 9,400% · до верха 4,600% · до низа 4,800%/);
+  run('market.model[tf].cached=true;draw()');
+  assert.doesNotMatch(line(),/Путь к расчётной вершине/);
+  run('market.model[tf].cached=false;market.model[tf].live=false;draw()');
+  assert.match(line(),/пробой вверх/);
+  assert.doesNotMatch(line(),/Путь к расчётной вершине/);
+  assert.equal(requests.length,count);
+});

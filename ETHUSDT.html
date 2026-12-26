@@ -311,6 +311,10 @@ details{margin-top:16px;line-height:1.65}summary{cursor:pointer;width:fit-conten
 /* Scenario details and optional 4h context are confined to the review pane. */
 #situationPane #siRoom{margin:8px 0;padding:7px 10px;border-left:2px solid #8784d5;background:#1a253c;color:#dbe5f6;line-height:1.55;border-radius:0 6px 6px 0}
 #situationPane #siCosts .siInputs{grid-template-columns:repeat(2,minmax(0,1fr))}
+#situationPane #siQuality .siInputs{grid-template-columns:1fr minmax(70px,25%);align-items:center}
+#situationPane #siMinR[aria-invalid=true]{border-color:var(--exit)}
+#siQuality .siCheck{margin-top:9px;padding:8px 10px;background:#1a253c;border-radius:6px;overflow-wrap:anywhere}
+#siQuality .siCheck strong{display:block;color:#dfebff;font-size:14px;line-height:1.45;margin:3px 0}
 #situationPane #siNetCaption{color:#d8e5f7}
 #situationPane #siCostHint{color:var(--exit)}
 #situationPane #siCosts input[aria-invalid=true]{border-color:var(--exit)}
@@ -757,6 +761,22 @@ details{margin-top:16px;line-height:1.65}summary{cursor:pointer;width:fit-conten
           </table>
           <div class="siHeading"><small>Spot · без плеча и funding</small><button type="button" id="siClearCosts">Очистить расходы</button></div>
         </details>
+        <details id="siQuality">
+          <summary>Автооценка входа · условия цены</summary>
+          <div class="siInputs">
+            <label for="siMinR">Минимум прибыли на единицу риска после расходов</label>
+            <input id="siMinR" value="1" autocomplete="off" inputmode="decimal" aria-describedby="siQualityRule">
+          </div>
+          <small id="siQualityRule">1,0 для примера означает равную прибыль на цели и потерю на стопе. Измени порог под свой план. Оценка не предсказывает движение цены.</small>
+          <div class="siCheck" role="status">
+            <small>Новый сценарий · срок от цены оценки</small>
+            <strong id="siCheckNew"></strong><small id="siCheckNewNote"></small>
+          </div>
+          <div class="siCheck" role="status" id="siCheckPinGroup" hidden>
+            <small id="siCheckPinLabel"></small>
+            <strong id="siCheckPin"></strong><small id="siCheckPinNote"></small>
+          </div>
+        </details>
         <div class="siPinControls">
           <div class="siBtns">
             <button type="button" id="siPin" aria-controls="siFixed" aria-describedby="siPinHint">Закрепить сценарий</button>
@@ -963,7 +983,7 @@ details{margin-top:16px;line-height:1.65}summary{cursor:pointer;width:fit-conten
     <option value="double">Двойная вершина / двойное дно</option><option value="wedge">Клин</option>
   </select></label>
 </div>
-<div id="figureInfo" class="statsNote" style="padding:0 19px 6px" hidden></div>
+<div id="figureInfo" class="statsNote" style="padding:0 19px 6px;white-space:pre-line" hidden></div>
 <div id="levelInfo" class="statsNote" style="padding:0 19px 6px" hidden></div>
 <!-- STRUCTURE_PANEL -->
 <div class="info" id="info"></div>
@@ -3884,6 +3904,91 @@ function createSituationBrief(){
   return {show,clear};
 }
 
+/* 19Q • Fixed-plan assessment. Standalone, deterministic, no network or order logic. */
+(function(root,factory){
+  const api=factory();
+  if(typeof module==='object'&&module.exports)module.exports=api;
+  else root.Entry19P=api;
+})(typeof globalThis==='undefined'?this:globalThis,function(){
+  'use strict';
+  const num=Number.isFinite, pos=x=>num(x)&&x>0;
+  const text=(x,p=8)=>Number(x.toFixed(p)).toString().replace('.',',');
+  // Work with exact base-10 fractions of the supplied quotes, also at tick boundaries.
+  function decimal(x){
+    const [digits,exp]=String(x).split('e'), [whole,part='']=digits.split('.');
+    const shift=part.length-Number(exp||0);
+    return [BigInt(whole+part)*10n**BigInt(Math.max(-shift,0)),10n**BigInt(Math.max(shift,0))];
+  }
+  function compute(d,entry,target,stop,tick,fee,slip,r){
+    const [t,u]=decimal(target),[l,v]=decimal(stop),[h,j]=decimal(tick);
+    const [f,g]=decimal(fee),[s,z]=decimal(slip),[k,n]=decimal(r),sign=BigInt(d);
+    const A=(10000n*g+sign*f)*(10000n*z+sign*s);
+    const B=(10000n*g-sign*f)*(10000n*z-sign*s);
+    const N=B*(t*v*n+k*l*u)*j, D=A*(n+k)*u*v*h;
+    let last=d===1?N/D:(N+D-1n)/D;
+    const valid=d===1?last*h*v>l*j:last*h*v<l*j;
+    const limit=valid?Number(last*h)/Number(j):null;
+    const [e,w]=decimal(entry);
+    const pass=valid&&sign*(last*h*w-e*j)>=0n;
+    const i=entry*(1+d*slip/10000);
+    function money(price){
+      const o=price*(1-d*slip/10000);
+      return d*(o-i)-(o+i)*fee/10000;
+    }
+    // Compare the exact decimal net at the target, before rounding to display precision.
+    const net=sign*(B*t*w-A*e*u);
+    const positive=net>0n,breakEven=net===0n;
+    const gain=breakEven?0:money(target),risk=-money(stop);
+    const ratio=breakEven?0:positive?Math.max(0,gain)/risk:null;
+    return {limit,pass,positive,breakEven,gain,risk,ratio,delta:valid?d*(limit-entry):null};
+  }
+  function assess(x={}){
+    const {d,C,entry:E,target:T,stop:L,tick,feeBps:f,slipBps:s,minR:r,elapsed:m,duration:n,obstacle}=x||{};
+    const state={status:'invalid',limit:null,ratio:null,delta:null,remaining:null,route:null,pass:false,gain:null,risk:null};
+    const done=(status,headline,detail,extra={})=>({...state,...extra,status,headline,detail});
+    if(![1,-1].includes(d)||![C,E,T,L,tick,n].every(pos)||!num(m)||m<0||d*(T-L)<=0||
+       Math.max(E,C,T,L)/tick>Number.MAX_SAFE_INTEGER/4||tick<1e-12||Math.max(E,T,L,C)>1e14)
+      return done('invalid','Проверь параметры плана','Нужны сторона, положительные цены в правильном порядке, шаг и срок.');
+    state.remaining=Math.max(0,n-m);
+    if(x.ended===true||m>=n||d*(T-E)<=0||d*(E-L)<=0)
+      return done('ended','План завершён',m>=n?'Исходный срок истёк.':'Цена уже достигала границы. Возврат внутрь не возобновляет план.');
+    if(d*(T-C)<=0||d*(C-L)<=0)return done('invalid','Проверь исходную цену','Цена при создании плана должна быть между целью и стопом.');
+    if(x.gap===true||(m>0&&(x.gap!==false||x.ended!==false)))return done('unknown','История неполная','Нельзя подтвердить, что цель или стоп ещё не были достигнуты.');
+    if(f==null||s==null||f===''||s==='')return done('costs','Не указаны расходы','Укажи комиссию и проскальзывание на каждую сторону. Ноль нужно задать явно.');
+    if(![f,s].every(y=>num(y)&&y>=0&&y<10000)||!pos(r)||r>1e6)
+       return done('invalid','Проверь расходы и порог','Расходы на сторону от 0 до 10 000 б.п. без верхней границы, минимум прибыли к риску больше нуля.');
+    const a=compute(d,E,T,L,tick,f,s,r);
+    const route=pos(obstacle)&&d*(obstacle-E)>0&&d*(T-obstacle)>0?
+        {...compute(d,E,obstacle,L,tick,f,s,r),price:obstacle}:null;
+    const q={...a,route};
+    const bound=d===1?'не выше':'не ниже';
+    const zeroText='Цель только покрывает расходы';
+    const cost=a.breakEven?zeroText+'. ':a.positive?'':'Даже на цели чистого плюса нет. ';
+    const suffix=route?(route.pass?' До отметки '+text(obstacle,12)+' требование тоже выполнено.':
+      ' До отметки '+text(obstacle,12)+' запаса для этого отношения нет. Для цели нужен проход уровня.'):'';
+    if(a.limit===null)return done('no_room','Нет подходящего тика',cost+'При заданных расходах и пороге '+text(r)+' внутри границ плана нет подходящей цены.',q);
+    const direction=a.pass?'Запас ':'До границы ';
+    const str='Для '+text(r)+' к 1 цена '+bound+' '+text(a.limit,12)+'. '+direction+text(Math.abs(a.delta),12)+' USDT. Осталось '+text(state.remaining,1)+' мин.'+suffix;
+    if(a.breakEven)return done('breakeven',zeroText,str,q);
+    return done(!a.positive?'loss':a.pass?'inside':'outside',
+       !a.positive?'Цель не покрывает расходы':(a.pass?'Условие выполнено':'Условие не выполнено')+' · '+text(a.ratio,3)+' к 1',str,q);
+  }
+  // history consists only of fully closed bars starting at S, times in minutes.
+  function scan(x,bars){
+    if(!Array.isArray(bars)||!x)return assess({...x,gap:true});
+    let ended=x.ended===true,gap=x.gap===true,t=0;
+    for(const b of bars){
+      if(!b||!num(b.m)||b.m<0||b.m>=x.elapsed||b.m>=x.duration)continue;
+      if(b.m!==t)gap=true;
+      if(!pos(b.high)||!pos(b.low)||b.low>b.high||!Number.isInteger(b.m)){gap=true;continue;}
+      if(b.high>=Math.max(x.target,x.stop)||b.low<=Math.min(x.target,x.stop)){ended=true;break;}
+      t=b.m+1;
+    }
+    return assess({...x,ended,gap:gap||t!==x.elapsed});
+  }
+  return Object.freeze({assess,scan,version:'19Q.1'});
+});
+
 // SPDX-License-Identifier: MPL-2.0
 'use strict';
 function createSituation({archiveSeries,getArchive,dailySources}){
@@ -3960,7 +4065,60 @@ function createSituation({archiveSeries,getArchive,dailySources}){
        Date.now()-at>=90000||at>Date.now()+5000)return null;
     return {current:true,at,price:last.c};
   }
+  // Optional read-only check. Never transfer draft edits into the pin or vice versa.
+  const quality=$('siQuality'),minRInput=$('siMinR');
+  let checkedPin=null;
+  function refreshQuality(){
+    if(!quality.open||!current||!point||point.stale)return;
+    const minR=TouchStudy.price(minRInput.value);
+    const valid=Number.isFinite(minR)&&minR>0&&minR<=1e6;
+    minRInput.setAttribute('aria-invalid',String(!valid));
+    function paint(id,p,q,r){
+      const report=(title,note='')=>{put(id,title);put(id+'Note',note)};
+      if(!valid)return report('Укажи отношение больше нуля и не выше 1 000 000.');
+      if(q.current&&(Date.now()-q.at>=90000||Date.now()+5000<q.at))
+        return report('Для пересчёта нужна свежая котировка.');
+      if(!r&&!q.plan?.now)return report('Проверь уровни нового сценария.',
+        'Цена оценки должна находиться между целью и стопом.');
+      try{
+        const {d,target,stop}=p;
+        const ended=!!r?.hit||r?.state==='expired',gap=!!r?.gap;
+        const available=k=>[
+          q.current&&(market.errors[k]||market.model[k]?.cached)?null:market.model[k],
+          archiveSeries(market.symbol,k,false)?.series
+        ].filter(Boolean);
+        const route=ended||gap?null:SituationRoute.inspect({
+          p:{start:point.start,open:point.open,at:q.at,price:q.price,d,target},
+          tick:market.tick,hourly:available('1h'),quarters:available('15m')
+        });
+        const obstacle=route?.entries.find(v=>v.obstacle)?.level??null;
+        const engine=window.Entry19P??globalThis.Entry19P;
+        const out=engine.assess({d,C:p.price,entry:q.price,target,stop,
+          elapsed:(q.at-p.at)/60000,duration:p.hours*60,ended,gap,tick:market.tick,
+          feeBps:p.fee,slipBps:p.slip,minR,obstacle});
+        report(out.headline,out.detail);
+      }catch{
+        report('Оценка временно недоступна.');
+      }
+    }
+    const a=TouchStudy.price(fee.value),b=TouchStudy.price(slip.value);
+    const ok=[a,b].every(v=>v>=0&&v<10000);
+    paint('siCheckNew',{...point,stop:point.risk,hours:Number(hours.value),
+      fee:ok?a:null,slip:ok?b:null},point,null);
+    hideEl('siCheckPinGroup',!checkedPin);
+    if(checkedPin){
+      const {p,q,r}=checkedPin;
+      put('siCheckPinLabel','Закреплённый план · '+(q.current?'котировка ':'снимок ')+stamp(q.at));
+      paint('siCheckPin',p,q,r);
+    }
+  }
+  quality.ontoggle=refreshQuality;
+  minRInput.oninput=refreshQuality;
   function showPin(){
+    checkedPin=renderPin();
+    refreshQuality();
+  }
+  function renderPin(){
     if(!current||!point||point.stale)return;
     const key=pinKey(),p=pins.read(key,point),canSave=!!draftPin();
     $('siPin').disabled=!canSave;
@@ -4028,6 +4186,7 @@ function createSituation({archiveSeries,getArchive,dailySources}){
     put('siFixedCosts',init.net?'На сторону · комиссия '+exact(p.fee)+' б.п., проскальзывание '+exact(p.slip)+' б.п.':'Без расходов.');
     put('siFixedNote',(fixedLatest?'До последней цены · '+date(at)+'. ':'')+
       (active?'У аналогов свой срок. Он отсчитывается заново.':'Завершён только этот сценарий. Стратегия рассчитывается отдельно.'));
+    return {p,q,r};
   }
 
   function showCosts(){
@@ -4180,7 +4339,7 @@ function createSituation({archiveSeries,getArchive,dailySources}){
       }
       uiDraft=drafts.get(key);
       fee.value=uiDraft.fee??'';slip.value=uiDraft.slip??'';
-      $('siCosts').open=false;showBreak(null);
+      $('siCosts').open=false;quality.open=false;showBreak(null);
       goal.value=uiDraft.goal??'';stop.value=uiDraft.stop??'';
       hours.value=uiDraft.term;amp.value=uiDraft.amp;
     }
@@ -4821,6 +4980,31 @@ function focusIndex(m,v){
   }
   return i;
 }
+// Only the displayed, still active triangle at the chart's closed-bar cutoff.
+function trianglePhase(shape,bars,k,tick){
+  if(!Array.isArray(bars)||!shape?.upper||!shape.lower||shape.breakIndex!==null||shape.direction!==0||
+      !Number.isInteger(k)||k<0||k>=bars.length||!Number.isFinite(tick)||tick<=0||
+      !Number.isInteger(shape.confirmed)||shape.confirmed>k)return '';
+  const {upper,lower}=shape,a=Math.min(upper.i,lower.i),step=TR.intervals['15m'];
+  if(![upper,lower].every(q=>Number.isInteger(q.i)&&q.i>=0&&q.i<shape.confirmed&&
+      Number.isFinite(q.price)&&q.price>0&&Number.isFinite(q.slope))||
+      upper.i===lower.i||upper.slope>=lower.slope)return '';
+  for(let i=a;i<=k;i++){
+    const v=bars[i];
+    if(!v||!Number.isSafeInteger(v.t)||v.t%step||(i>a&&v.t!==bars[i-1].t+step)||
+        ![v.o,v.h,v.l,v.c].every(x=>Number.isFinite(x)&&x>0)||
+        v.l>Math.min(v.o,v.c)||v.h<Math.max(v.o,v.c))return '';
+  }
+  const hi=Triangles.value(upper,k),lo=Triangles.value(lower,k),p=bars[k].c;
+  const start=Triangles.value(upper,a)-Triangles.value(lower,a),width=hi-lo;
+  if(![start,width,hi,lo].every(Number.isFinite)||lo<=0||width<=2*tick||
+      start<=width||p<lo||p>hi)return '';
+  const percent=x=>x>0&&100*x/p<.0005?'<0,001%':fmt(100*x/p,3)+'%';
+  const phase=100*(1-width/start);
+  return 'Путь к расчётной вершине '+(phase>=99.95?'>99,9':fmt(phase,1))+'% · ширина '+percent(width)+
+    ' · до верха '+percent(hi-p)+' · до низа '+percent(p-lo);
+}
+
 function draw(){
   const m=market.model[tf],v=market.state[tf],W=canvas.clientWidth,H=canvas.clientHeight,ratio=devicePixelRatio||1;
   if(canvas.width!==Math.round(W*ratio)||canvas.height!==Math.round(H*ratio)){
@@ -4862,9 +5046,11 @@ function draw(){
       'пробой '+(shape.direction>0?'вверх':'вниз')+' · свеча '+when(b[shape.breakIndex].t):'формируется';
     const title=shown==='triangle'&&shape?shape.name+' треугольник':shape?.name;
     const other=available.filter(key=>key!==shown).map(key=>key==='triangle'?'Треугольник':patterns[key].name);
+    const phase=shown==='triangle'&&market===eth&&tf==='15m'&&!market.errors[tf]&&!m.cached
+      ?trianglePhase(shape,b,cutoff,market.tick):'';
     $('figureInfo').textContent=asOf+' · '+(shape?title+' · '+status:
       kind==='auto'?'Фигуры не обнаружены':'Нет фигуры выбранного типа')+
-      (other.length?' · Также доступно: '+other.join(', '):'');
+      (other.length?' · Также доступно: '+other.join(', '):'')+(phase?'\n'+phase:'');
   }
   if(levelsEnabled){
     const reference=atEntry?b[selected].o:b[end].c;

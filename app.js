@@ -324,6 +324,31 @@ function focusIndex(m,v){
   }
   return i;
 }
+// Only the displayed, still active triangle at the chart's closed-bar cutoff.
+function trianglePhase(shape,bars,k,tick){
+  if(!Array.isArray(bars)||!shape?.upper||!shape.lower||shape.breakIndex!==null||shape.direction!==0||
+      !Number.isInteger(k)||k<0||k>=bars.length||!Number.isFinite(tick)||tick<=0||
+      !Number.isInteger(shape.confirmed)||shape.confirmed>k)return '';
+  const {upper,lower}=shape,a=Math.min(upper.i,lower.i),step=TR.intervals['15m'];
+  if(![upper,lower].every(q=>Number.isInteger(q.i)&&q.i>=0&&q.i<shape.confirmed&&
+      Number.isFinite(q.price)&&q.price>0&&Number.isFinite(q.slope))||
+      upper.i===lower.i||upper.slope>=lower.slope)return '';
+  for(let i=a;i<=k;i++){
+    const v=bars[i];
+    if(!v||!Number.isSafeInteger(v.t)||v.t%step||(i>a&&v.t!==bars[i-1].t+step)||
+        ![v.o,v.h,v.l,v.c].every(x=>Number.isFinite(x)&&x>0)||
+        v.l>Math.min(v.o,v.c)||v.h<Math.max(v.o,v.c))return '';
+  }
+  const hi=Triangles.value(upper,k),lo=Triangles.value(lower,k),p=bars[k].c;
+  const start=Triangles.value(upper,a)-Triangles.value(lower,a),width=hi-lo;
+  if(![start,width,hi,lo].every(Number.isFinite)||lo<=0||width<=2*tick||
+      start<=width||p<lo||p>hi)return '';
+  const percent=x=>x>0&&100*x/p<.0005?'<0,001%':fmt(100*x/p,3)+'%';
+  const phase=100*(1-width/start);
+  return 'Путь к расчётной вершине '+(phase>=99.95?'>99,9':fmt(phase,1))+'% · ширина '+percent(width)+
+    ' · до верха '+percent(hi-p)+' · до низа '+percent(p-lo);
+}
+
 function draw(){
   const m=market.model[tf],v=market.state[tf],W=canvas.clientWidth,H=canvas.clientHeight,ratio=devicePixelRatio||1;
   if(canvas.width!==Math.round(W*ratio)||canvas.height!==Math.round(H*ratio)){
@@ -365,9 +390,11 @@ function draw(){
       'пробой '+(shape.direction>0?'вверх':'вниз')+' · свеча '+when(b[shape.breakIndex].t):'формируется';
     const title=shown==='triangle'&&shape?shape.name+' треугольник':shape?.name;
     const other=available.filter(key=>key!==shown).map(key=>key==='triangle'?'Треугольник':patterns[key].name);
+    const phase=shown==='triangle'&&market===eth&&tf==='15m'&&!market.errors[tf]&&!m.cached
+      ?trianglePhase(shape,b,cutoff,market.tick):'';
     $('figureInfo').textContent=asOf+' · '+(shape?title+' · '+status:
       kind==='auto'?'Фигуры не обнаружены':'Нет фигуры выбранного типа')+
-      (other.length?' · Также доступно: '+other.join(', '):'');
+      (other.length?' · Также доступно: '+other.join(', '):'')+(phase?'\n'+phase:'');
   }
   if(levelsEnabled){
     const reference=atEntry?b[selected].o:b[end].c;

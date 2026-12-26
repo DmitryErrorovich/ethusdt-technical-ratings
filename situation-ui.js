@@ -74,7 +74,60 @@ function createSituation({archiveSeries,getArchive,dailySources}){
        Date.now()-at>=90000||at>Date.now()+5000)return null;
     return {current:true,at,price:last.c};
   }
+  // Optional read-only check. Never transfer draft edits into the pin or vice versa.
+  const quality=$('siQuality'),minRInput=$('siMinR');
+  let checkedPin=null;
+  function refreshQuality(){
+    if(!quality.open||!current||!point||point.stale)return;
+    const minR=TouchStudy.price(minRInput.value);
+    const valid=Number.isFinite(minR)&&minR>0&&minR<=1e6;
+    minRInput.setAttribute('aria-invalid',String(!valid));
+    function paint(id,p,q,r){
+      const report=(title,note='')=>{put(id,title);put(id+'Note',note)};
+      if(!valid)return report('Укажи отношение больше нуля и не выше 1 000 000.');
+      if(q.current&&(Date.now()-q.at>=90000||Date.now()+5000<q.at))
+        return report('Для пересчёта нужна свежая котировка.');
+      if(!r&&!q.plan?.now)return report('Проверь уровни нового сценария.',
+        'Цена оценки должна находиться между целью и стопом.');
+      try{
+        const {d,target,stop}=p;
+        const ended=!!r?.hit||r?.state==='expired',gap=!!r?.gap;
+        const available=k=>[
+          q.current&&(market.errors[k]||market.model[k]?.cached)?null:market.model[k],
+          archiveSeries(market.symbol,k,false)?.series
+        ].filter(Boolean);
+        const route=ended||gap?null:SituationRoute.inspect({
+          p:{start:point.start,open:point.open,at:q.at,price:q.price,d,target},
+          tick:market.tick,hourly:available('1h'),quarters:available('15m')
+        });
+        const obstacle=route?.entries.find(v=>v.obstacle)?.level??null;
+        const engine=window.Entry19P??globalThis.Entry19P;
+        const out=engine.assess({d,C:p.price,entry:q.price,target,stop,
+          elapsed:(q.at-p.at)/60000,duration:p.hours*60,ended,gap,tick:market.tick,
+          feeBps:p.fee,slipBps:p.slip,minR,obstacle});
+        report(out.headline,out.detail);
+      }catch{
+        report('Оценка временно недоступна.');
+      }
+    }
+    const a=TouchStudy.price(fee.value),b=TouchStudy.price(slip.value);
+    const ok=[a,b].every(v=>v>=0&&v<10000);
+    paint('siCheckNew',{...point,stop:point.risk,hours:Number(hours.value),
+      fee:ok?a:null,slip:ok?b:null},point,null);
+    hideEl('siCheckPinGroup',!checkedPin);
+    if(checkedPin){
+      const {p,q,r}=checkedPin;
+      put('siCheckPinLabel','Закреплённый план · '+(q.current?'котировка ':'снимок ')+stamp(q.at));
+      paint('siCheckPin',p,q,r);
+    }
+  }
+  quality.ontoggle=refreshQuality;
+  minRInput.oninput=refreshQuality;
   function showPin(){
+    checkedPin=renderPin();
+    refreshQuality();
+  }
+  function renderPin(){
     if(!current||!point||point.stale)return;
     const key=pinKey(),p=pins.read(key,point),canSave=!!draftPin();
     $('siPin').disabled=!canSave;
@@ -142,6 +195,7 @@ function createSituation({archiveSeries,getArchive,dailySources}){
     put('siFixedCosts',init.net?'На сторону · комиссия '+exact(p.fee)+' б.п., проскальзывание '+exact(p.slip)+' б.п.':'Без расходов.');
     put('siFixedNote',(fixedLatest?'До последней цены · '+date(at)+'. ':'')+
       (active?'У аналогов свой срок. Он отсчитывается заново.':'Завершён только этот сценарий. Стратегия рассчитывается отдельно.'));
+    return {p,q,r};
   }
 
   function showCosts(){
@@ -294,7 +348,7 @@ function createSituation({archiveSeries,getArchive,dailySources}){
       }
       uiDraft=drafts.get(key);
       fee.value=uiDraft.fee??'';slip.value=uiDraft.slip??'';
-      $('siCosts').open=false;showBreak(null);
+      $('siCosts').open=false;quality.open=false;showBreak(null);
       goal.value=uiDraft.goal??'';stop.value=uiDraft.stop??'';
       hours.value=uiDraft.term;amp.value=uiDraft.amp;
     }

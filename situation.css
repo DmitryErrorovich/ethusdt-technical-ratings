@@ -79,6 +79,10 @@
 /* Scenario details and optional 4h context are confined to the review pane. */
 #situationPane #siRoom{margin:8px 0;padding:7px 10px;border-left:2px solid #8784d5;background:#1a253c;color:#dbe5f6;line-height:1.55;border-radius:0 6px 6px 0}
 #situationPane #siCosts .siInputs{grid-template-columns:repeat(2,minmax(0,1fr))}
+#situationPane #siQuality .siInputs{grid-template-columns:1fr minmax(70px,25%);align-items:center}
+#situationPane #siMinR[aria-invalid=true]{border-color:var(--exit)}
+#siQuality .siCheck{margin-top:9px;padding:8px 10px;background:#1a253c;border-radius:6px;overflow-wrap:anywhere}
+#siQuality .siCheck strong{display:block;color:#dfebff;font-size:14px;line-height:1.45;margin:3px 0}
 #situationPane #siNetCaption{color:#d8e5f7}
 #situationPane #siCostHint{color:var(--exit)}
 #situationPane #siCosts input[aria-invalid=true]{border-color:var(--exit)}

@@ -112,6 +112,22 @@
           </table>
           <div class="siHeading"><small>Spot · без плеча и funding</small><button type="button" id="siClearCosts">Очистить расходы</button></div>
         </details>
+        <details id="siQuality">
+          <summary>Автооценка входа · условия цены</summary>
+          <div class="siInputs">
+            <label for="siMinR">Минимум прибыли на единицу риска после расходов</label>
+            <input id="siMinR" value="1" autocomplete="off" inputmode="decimal" aria-describedby="siQualityRule">
+          </div>
+          <small id="siQualityRule">1,0 для примера означает равную прибыль на цели и потерю на стопе. Измени порог под свой план. Оценка не предсказывает движение цены.</small>
+          <div class="siCheck" role="status">
+            <small>Новый сценарий · срок от цены оценки</small>
+            <strong id="siCheckNew"></strong><small id="siCheckNewNote"></small>
+          </div>
+          <div class="siCheck" role="status" id="siCheckPinGroup" hidden>
+            <small id="siCheckPinLabel"></small>
+            <strong id="siCheckPin"></strong><small id="siCheckPinNote"></small>
+          </div>
+        </details>
         <div class="siPinControls">
           <div class="siBtns">
             <button type="button" id="siPin" aria-controls="siFixed" aria-describedby="siPinHint">Закрепить сценарий</button>

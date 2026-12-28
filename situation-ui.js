@@ -14,6 +14,7 @@ function createSituation({archiveSeries,getArchive,dailySources}){
   const colored=(text,d)=>'<span class="'+cls(d)+'">'+text+'</span>';
   const increment=x=>Number.isFinite(x)&&x>0?String(Number((Math.round(x/market.tick)*market.tick).toFixed(8))).replace('.',','):'';
   const brief=createSituationBrief();
+  const entryLive=createEntryLive();
   let selected=null,cursor=null,current=null,point=null,timer;
   let job=null,lastBars=null,forecast=null,retry=0;
   let uiDraft=null;
@@ -126,6 +127,13 @@ function createSituation({archiveSeries,getArchive,dailySources}){
   function showPin(){
     checkedPin=renderPin();
     refreshQuality();
+    if(current&&point&&!point.stale){
+      const optional=input=>input.value?.trim()?TouchStudy.price(input.value):null;
+      entryLive.update({key:pinKey(),point,tf,symbol:market.symbol,tick:market.tick,
+        get hours(){return Number(hours.value)},get fee(){return optional(fee)},
+        get slip(){return optional(slip)},get minR(){return optional(minRInput)},
+        sources:()=>[market.errors['15m']?null:market.series['15m'],archiveSeries(market.symbol,'15m',false)?.series]});
+    }
   }
   function renderPin(){
     if(!current||!point||point.stale)return;
@@ -313,6 +321,7 @@ function createSituation({archiveSeries,getArchive,dailySources}){
     hideEl('siForecast',true);
   }
   function hide(){
+    entryLive.pause();
     if(!current)return;
     brief.clear();hideEl('siChanged',true);
     current=null;point=null;fixedLatest=false;clearTimeout(timer);cancel();showBreak(null);
@@ -362,6 +371,7 @@ function createSituation({archiveSeries,getArchive,dailySources}){
     point=Situation.checkpoint(m,index,step,cursor,Date.now(),market.errors[tf]);
     if(previous!==point?.price)hideEl('siChanged',true);
     if(!point||point.stale){
+      entryLive.pause();
       brief.clear();hideEl('siChanged',true);
       hideEl('siContent',true);put('siState','Ждём свежие котировки');put('siTime','Оценка временно скрыта');
       structure?.observe(null);cancel();showBreak(null);return;

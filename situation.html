@@ -74,6 +74,9 @@
     <div class="siSplit">
       <section class="siBox">
         <div class="siHeading"><h3 id="siPlanTitle">Если войти сейчас</h3><small>USDT</small></div>
+        <button type="button" id="epToggle" aria-controls="epLive" aria-pressed="false">Цена и позиция</button>
+        <!-- ENTRY_LIVE -->
+        <div id="epStandard">
         <div class="siInputs">
           <label>Цель<input id="siGoal" inputmode="decimal" autocomplete="off" aria-label="Цель сценария в USDT"></label>
           <label>Стоп<input id="siStop" inputmode="decimal" autocomplete="off" aria-label="Стоп сценария в USDT"></label>
@@ -152,6 +155,7 @@
           </div>
           <button type="button" id="siFixedLatest" hidden>Проверить до последней котировки</button>
         </section>
+        </div>
       </section>
       <section class="siBox">
         <div class="siHeading"><h3>Исторические аналоги</h3><span class="siChip" id="siCount"></span></div>

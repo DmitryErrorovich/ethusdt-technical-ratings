@@ -1,0 +1,89 @@
+<div id="epLive" hidden>
+  <div class="siHeading">
+    <strong id="epMode">Черновик</strong>
+    <label>Расчёт <select id="epMarket"><option value="spot">Spot</option><option value="perp">USD-M</option></select></label>
+  </div>
+  <small id="epSource"></small>
+  <small>Сигнал, график и аналоги относятся к Spot. Здесь нет отправки заявок.</small>
+  <div id="epMessage" role="status" hidden></div>
+  <button type="button" id="epRetry" hidden>Обновить котировку</button>
+  <div id="epBody" hidden>
+    <div class="siInputs">
+      <label>Цель<input id="epTarget" inputmode="decimal" autocomplete="off"></label>
+      <label>Стоп<input id="epStop" inputmode="decimal" autocomplete="off"></label>
+      <label>Срок<select id="epHours">
+        <option value="3">3 ч</option><option value="6">6 ч</option><option value="12">12 ч</option>
+        <option value="24">24 ч</option><option value="48">2 д</option><option value="72">3 д</option><option value="168">7 д</option>
+      </select></label>
+    </div>
+    <div class="siBtns" id="epDraft">
+      <button type="button" id="epEqual">Равные уровни</button>
+      <button type="button" id="epCopy">Из сценария Spot</button>
+    </div>
+    <small id="epOrigin"></small>
+    <details id="epDetails">
+      <summary id="epProfile">Объём и расходы</summary>
+      <div class="siInputs">
+        <label><span id="epAsset">Объём</span><input id="epQty" inputmode="decimal" autocomplete="off"></label>
+        <label>Мин. прибыль / риск<input id="epMinR" inputmode="decimal" autocomplete="off"></label>
+        <label>Плечо ×<input id="epLeverage" inputmode="decimal" autocomplete="off"></label>
+      </div>
+      <div class="siBtns" id="epRates">
+        <button type="button" id="epTaker">Тейкер на обеих</button>
+        <button type="button" id="epMaker">Мейкер на входе</button>
+      </div>
+      <div class="siInputs epCosts">
+        <label>Комиссия входа<input id="epFeeIn" inputmode="decimal" autocomplete="off"></label>
+        <label>Комиссия выхода<input id="epFeeOut" inputmode="decimal" autocomplete="off"></label>
+        <label>Скольжение входа<input id="epSlipIn" inputmode="decimal" autocomplete="off"></label>
+        <label>Скольжение выхода<input id="epSlipOut" inputmode="decimal" autocomplete="off"></label>
+      </div>
+      <small>Расходы в базисных пунктах. 1 б.п. = 0,01%. Пустые поля цели и стопа наследуют расходы выхода. Тарифы и скольжение заданы для примера.</small>
+      <details>
+        <summary>Отдельные расходы на цели и стопе</summary>
+        <div class="siInputs epCosts">
+          <label>Комиссия на цели<input id="epFeeTarget" inputmode="decimal" autocomplete="off"></label>
+          <label>Комиссия на стопе<input id="epFeeStop" inputmode="decimal" autocomplete="off"></label>
+          <label>Скольжение на цели<input id="epSlipTarget" inputmode="decimal" autocomplete="off"></label>
+          <label>Скольжение на стопе<input id="epSlipStop" inputmode="decimal" autocomplete="off"></label>
+        </div>
+        <small>Для безубытка и выхода по котировке используются общие расходы выхода.</small>
+      </details>
+      <small id="epPricing"></small>
+      <button type="button" id="epRestore" hidden>Вернуть расходы и порог плана</button>
+    </details>
+    <div id="epStatus" role="status"></div>
+    <div id="epResults" hidden>
+      <div class="epFigures">
+        <div><small id="epMainLabel"></small><b id="epMain"></b></div>
+        <div><small id="epSideLabel"></small><b id="epSide"></b></div>
+      </div>
+      <small id="epExplanation"></small>
+      <div id="epNumbers"></div>
+      <div id="epCompare" hidden></div>
+      <div class="siBtns" id="epActions">
+        <button type="button" id="epWatch">Наблюдать</button>
+        <button type="button" id="epSimulate">Смоделировать вход</button>
+      </div>
+      <details id="epManual">
+        <summary>Указать своё исполнение</summary>
+        <small>Укажи свой объём выше до закрепления. Время по умолчанию совпадает с котировкой. Можно выбрать более раннее время в пределах наблюдаемого плана. Введи исполненную цену с учётом скольжения и комиссию за весь объём.</small>
+        <div class="siInputs epCosts">
+          <label>Цена, USDT<input id="epPaid" inputmode="decimal" autocomplete="off"></label>
+          <label>Комиссия, USDT<input id="epFeePaid" inputmode="decimal" autocomplete="off"></label>
+        </div>
+        <div class="siInputs epTime"><label>Время входа, местное<input id="epFilledAt" type="datetime-local" step="1"></label></div>
+        <button type="button" id="epRecord">Зафиксировать вход</button>
+        <small id="epWarning" role="alert"></small>
+      </details>
+    </div>
+    <details id="epHistory" hidden>
+      <summary>История условия и движения</summary>
+      <small id="epInterval"></small>
+      <ol id="epEvents"></ol>
+      <div id="epPath"></div>
+    </details>
+    <small id="epStorage"></small>
+    <button type="button" id="epReset" hidden>Снять план</button>
+  </div>
+</div>

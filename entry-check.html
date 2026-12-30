@@ -1,0 +1,47 @@
+<section id="eaCheck" hidden aria-label="Анализатор входа ETHUSDT">
+  <button type="button" id="eaToggle" aria-controls="eaBody" aria-expanded="false">
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" width="19" height="19" aria-hidden="true"><path d="M2 3h16M2 17h16M2 13l5-5 4 4 7-7M14 5h4v4"/></svg>
+    <strong>Анализатор входа</strong><span>USD-M · 1 ч</span>
+  </button>
+  <div id="eaBody" hidden>
+    <div class="siHeading" id="eaControls">
+      <small id="eaSource"></small>
+      <button type="button" id="eaReplay" hidden>Разобрать все 6 ч</button>
+    </div>
+    <div id="eaMessage" role="status" hidden></div>
+    <button id="eaRetry" type="button" hidden>Повторить запрос</button>
+    <div id="eaData" hidden>
+      <div id="eaSummary">
+        <div class="siHeading"><strong id="eaState" role="status"></strong><span id="eaTime"></span></div>
+        <div id="eaWhy"></div>
+        <div class="eaMetrics" id="eaMetrics">
+          <div><small id="eaPriceLabel">Цена USD-M</small><b id="eaPrice"></b></div>
+          <div><small>Предел входа</small><b id="eaLimit"></b></div>
+          <div><small>Прибыль / риск</small><b id="eaRatio"></b></div>
+          <div><small>До стопа</small><b id="eaRoom"></b></div>
+        </div>
+        <div id="eaNotice" hidden></div>
+      </div>
+      <div id="eaScale">
+        <div class="eaTrack" aria-hidden="true"><i id="eaLimitMark"></i><b id="eaPin"></b></div>
+        <div class="siHeading"><span id="eaLeft"></span><span id="eaMiddle"></span><span id="eaRight"></span></div>
+        <small id="eaPath"></small>
+      </div>
+      <div id="eaCenter" hidden>
+        <strong id="eaReturn"></strong>
+        <div id="eaSides"></div>
+      </div>
+      <div class="siHeading"><strong>Проверки каждые 15 мин</strong><button type="button" id="eaLatest" hidden>К оценке</button></div>
+      <div id="eaTrail" role="group" aria-label="Открытия свечей USD-M"></div>
+      <small id="eaHistory"></small>
+      <details>
+        <summary>Условия и история цены</summary>
+        <small id="eaBand"></small>
+        <small id="eaNet"></small>
+        <small>Зелёный сегмент означает от 1 к 1, жёлтый — при этом стоп близко, серый — ниже порога. Выбери сегмент, чтобы вернуться к открытию свечи. Внутри свечи цена может измениться.</small>
+        <small>Сигнал «Все индикаторы» с графика Spot. Для нового входа берём контракт ETHUSDT USD-M, уровни ±1% от открытия в момент сигнала и 6 часов с этой отметки. Первая проверка через 15 минут. На каждой стороне заложены 2 б.п. скольжения и 5 б.п. комиссии, без финансирования.</small>
+        <small>Центр — средняя половина расстояния между стопом и целью. Сторону возврата определяем на открытиях до +5 ч 15 мин включительно, с учётом теней закрытых свечей. Условия цены не предсказывают направление. Личный сценарий и позиция рассчитываются отдельно.</small>
+      </details>
+    </div>
+  </div>
+</section>

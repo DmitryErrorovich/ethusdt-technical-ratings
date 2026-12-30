@@ -3,7 +3,7 @@
   "private": true,
   "scripts": {
     "build": "node build.cjs --web",
-    "test": "node --test test.cjs alerts.test.cjs cloud.test.cjs signals.test.cjs entry-stats.test.cjs entry.test.cjs pairs.test.cjs review.test.cjs history.test.cjs touch.test.cjs signal-now.test.cjs lab.test.cjs market.test.cjs market/overlay.test.cjs situation.test.cjs situation-route.test.cjs situation-minute.test.cjs entry-plan.test.cjs entry-path.test.cjs entry-live.test.cjs contract.test.cjs"
+    "test": "node --test test.cjs alerts.test.cjs cloud.test.cjs signals.test.cjs entry-stats.test.cjs entry.test.cjs pairs.test.cjs review.test.cjs history.test.cjs touch.test.cjs signal-now.test.cjs lab.test.cjs market.test.cjs market/overlay.test.cjs situation.test.cjs situation-route.test.cjs situation-minute.test.cjs entry-plan.test.cjs entry-path.test.cjs entry-live.test.cjs entry-check.test.cjs contract.test.cjs"
   },
   "engines": { "node": ">=20" },
   "dependencies": { "@vercel/queue": "0.11.0" }

@@ -15,6 +15,7 @@ function createSituation({archiveSeries,getArchive,dailySources}){
   const increment=x=>Number.isFinite(x)&&x>0?String(Number((Math.round(x/market.tick)*market.tick).toFixed(8))).replace('.',','):'';
   const brief=createSituationBrief();
   const entryLive=createEntryLive();
+  const check=createEntryCheck();
   let selected=null,cursor=null,current=null,point=null,timer;
   let job=null,lastBars=null,forecast=null,retry=0;
   let uiDraft=null;
@@ -321,7 +322,7 @@ function createSituation({archiveSeries,getArchive,dailySources}){
     hideEl('siForecast',true);
   }
   function hide(){
-    entryLive.pause();
+    entryLive.pause();check.pause();
     if(!current)return;
     brief.clear();hideEl('siChanged',true);
     current=null;point=null;fixedLatest=false;clearTimeout(timer);cancel();showBreak(null);
@@ -371,12 +372,13 @@ function createSituation({archiveSeries,getArchive,dailySources}){
     point=Situation.checkpoint(m,index,step,cursor,Date.now(),market.errors[tf]);
     if(previous!==point?.price)hideEl('siChanged',true);
     if(!point||point.stale){
-      entryLive.pause();
+      entryLive.pause();check.pause();
       brief.clear();hideEl('siChanged',true);
       hideEl('siContent',true);put('siState','Ждём свежие котировки');put('siTime','Оценка временно скрыта');
       structure?.observe(null);cancel();showBreak(null);return;
     }
     hideEl('siContent',false);
+    check.update(point,market.symbol,tf,market.group);
     const {at,start,current:live,closed,provisional,trade,price,move,peak,pullback,worst,i,max}=point;
     const state=live?'Позиция стратегии открыта':closed?(provisional?'Предварительный выход':'Сделка закрыта')+
       ' · '+trade.why+' · '+usd(trade.close):'История открытой позиции';

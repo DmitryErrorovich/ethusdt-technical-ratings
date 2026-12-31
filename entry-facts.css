@@ -26,3 +26,13 @@
 #eaMinuteNav input[type=range]{appearance:auto;min-width:0;width:100%;margin:0;accent-color:var(--hi);cursor:pointer}
 #eaObservations #eaMinuteNav button{margin:0;flex-shrink:0;min-height:32px}
 #eaMinuteNav button:disabled{opacity:.52}
+#eaRenew{border:1px solid #40607b;border-radius:9px;padding:11px 12px;color:#dce7f7;background:#1a2c43;margin:9px 0 14px}
+#eaRenew .siHeading,.eaRenewActions{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap}
+#eaRenewTitle{font-size:16px;line-height:1.35;color:var(--ink)}
+#eaRenewLive{color:#c3d6ef;font-size:12px}
+#eaRenewText,#eaRenewLimit,#eaRenewRetry{margin-top:7px}
+#eaRenewText{font-weight:600}
+#eaRenew[data-mood=ok] #eaRenewText,#eaRenew[data-mood=ok] #eaRenewRatio{color:var(--eaMint)}
+#eaRenew[data-mood=caution] #eaRenewText{color:var(--eaGold)}
+#eaRenewNumbers>small,#eaRenew>small{display:block;margin-top:4px}
+#eaRenew>small{border-top:1px solid #354d66;padding-top:6px;margin-top:8px}

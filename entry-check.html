@@ -11,6 +11,26 @@
     <div id="eaMessage" role="status" hidden></div>
     <button id="eaRetry" type="button" hidden>Повторить запрос</button>
     <div id="eaData" hidden>
+      <section id="eaRenew" aria-labelledby="eaRenewTitle" hidden>
+        <div class="siHeading">
+          <strong id="eaRenewTitle">Новый вход сейчас</strong>
+          <div class="eaRenewActions"><span id="eaRenewLive"></span><button type="button" id="eaRenewPause">Пауза</button></div>
+        </div>
+        <div id="eaRenewText" role="status"></div>
+        <button type="button" id="eaRenewRetry" hidden>Обновить сейчас</button>
+        <div id="eaRenewNumbers" hidden>
+          <div class="eaMetrics">
+            <div><small>Цена · USDT</small><b id="eaRenewPrice"></b></div>
+            <div><small>Прибыль / риск</small><b id="eaRenewRatio"></b></div>
+            <div><small>Новая цель</small><b id="eaRenewGoal"></b></div>
+            <div><small>Новый стоп</small><b id="eaRenewStop"></b></div>
+          </div>
+          <div id="eaRenewLimit"></div>
+          <small id="eaRenewBase"></small>
+          <small id="eaRenewNet"></small>
+        </div>
+        <small>Проверка цены по действующему сигналу 1 ч. Уровни ±1% до касания или 6 ч. Сделка не открывается.</small>
+      </section>
       <div id="eaSummary">
         <div class="siHeading"><strong id="eaState" role="status"></strong><span id="eaTime"></span></div>
         <div id="eaWhy"></div>
@@ -40,7 +60,8 @@
         <small id="eaBand"></small>
         <small id="eaNet"></small>
         <small>Зелёный сегмент означает от 1 к 1, жёлтый — при этом стоп близко, серый — ниже порога. Выбери сегмент, чтобы вернуться к открытию свечи. Внутри свечи цена может измениться.</small>
-        <small>Сигнал «Все индикаторы» с графика Spot. Для нового входа берём контракт ETHUSDT USD-M, уровни ±1% от открытия в момент сигнала и 6 часов с этой отметки. Первая проверка через 15 минут. На каждой стороне заложены 2 б.п. скольжения и 5 б.п. комиссии, без финансирования.</small>
+        <small>Сигнал «Все индикаторы» с графика Spot. Для первого плана берём контракт ETHUSDT USD-M, уровни ±1% от открытия в момент сигнала и 6 часов с этой отметки. Первая проверка через 15 минут. На каждой стороне заложены 2 б.п. скольжения и 5 б.п. комиссии, без финансирования.</small>
+        <small>Пока тот же сигнал активен, после завершения плана берём новые уровни от первого доступного минутного открытия. При касании внутри минуты ждём следующего открытия. Проверяем котировку примерно каждые 15 секунд при открытой панели. Расходы остаются теми же. Преимущество повторного входа не установлено.</small>
         <small>Центр — средняя половина расстояния между стопом и целью. Сторону возврата определяем на открытиях до +5 ч 15 мин включительно, с учётом теней закрытых свечей. Условия цены не предсказывают направление. Личный сценарий и позиция рассчитываются отдельно.</small>
       </details>
     </div>

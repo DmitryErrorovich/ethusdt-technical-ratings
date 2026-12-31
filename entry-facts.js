@@ -60,8 +60,9 @@
       const hint=ctx&&slow.checked&&!minute.checked&&root.EntryRepeat08?.read({
         market:'USD-M',enabled:true,feed:ctx.feed,state:ctx.state,now:Date.now()
       });
-      const quiet=slow.checked&&!minute.checked&&ctx?.state.now&&!ctx.state.end;
-      line.textContent=hint?.text??(quiet?'На выбранном открытии нового повторного подхода не отмечено.':'');
+      line.textContent=ctx&&slow.checked&&!minute.checked?
+        hint?.text||root.EntryRepeatHistory?.describe(ctx.feed,ctx.state)||
+        'На выбранном открытии нового повторного подхода не отмечено.':'';
       line.hidden=!line.textContent;
     }
     function warn(message){
@@ -81,7 +82,8 @@
       const end=v.after?.done?v.after.end:f.bars.length;
       const start=v.locked?.finalAt??15;
       blank();
-      if(!live&&end>start){
+      const history=!live||!!v.after?.done;
+      if(history&&end>start){
         nav.hidden=false;
         const i=Math.max(start,Math.min(end,index??last.cursor??end));
         cursor.min=start;cursor.max=end;cursor.value=last.cursor=i;
@@ -99,8 +101,12 @@
       }
       const elapsed=v.after?.done?v.after.end:f.bars.length;
       const stamp=clock(plan.t+elapsed*M);
-      status.textContent=(extra?'Отдельная история после плана':live?'USD-M · 1 мин':'История USD-M · 1 мин')+
-        ' · '+stamp+(v.after?.done?' · итог':live?' · получено '+clock(last.received):'');
+      const begin=plan.t+start*M;
+      const day=new Date(begin).toLocaleDateString('ru-RU',{day:'2-digit',month:'2-digit'});
+      status.textContent=v.after?
+        'История цены после первого плана · '+day+' · '+clock(begin)+'–'+stamp+
+        (v.after.done?' · итог часа':history?' · просмотр':' · наблюдение идёт'):
+        (live?'USD-M · 1 мин':'История USD-M · 1 мин')+' · '+stamp+(live?' · получено '+clock(last.received):'');
       root.EntryFactsView.render(facts,v,plan,f);
       if(!live&&allowHour&&v.after){
         const until=plan.t+v.after.end*M;
@@ -188,7 +194,7 @@
       ctx=next;redraw();
     }
     function move(index){
-      if(nav.hidden||!ctx||ctx.live||!last||!minute.checked)return;
+      if(nav.hidden||!ctx||!last||(ctx.live&&!last.view.after?.done)||!minute.checked)return;
       try {display(last.view,last.f,index)}
       catch {warn('Нет доступных данных на этой минуте.')}
     }

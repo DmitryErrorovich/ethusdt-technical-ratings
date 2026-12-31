@@ -94,7 +94,7 @@
     if(!r)return;
     const label={tp:'После цели',sl:'После стопа',time:'После истечения срока',both:'После двойного касания'}[v.locked.final];
     const box=section(parent,label+' · '+(r.done?'час завершён':r.age+' из 60 мин'),
-      'Новое открытие '+px(r.base)+' USDT · '+mark(r.start)+' от сигнала. Ориентиры ±0,50%.');
+      'Начало наблюдения · '+px(r.base)+' USDT · '+mark(r.start)+' от сигнала. Ориентиры ±0,50%.');
     const flow={
       favor:'Сначала по сигналу',
       against:'Сначала против сигнала',
@@ -119,7 +119,7 @@
         (h.complete?' · диапазон '+px(h.low)+' – '+px(h.high):'');
       section(parent,h.text,detail);
     }
-    put(parent,'small','План закрыт. Время касаний отсчитывается от нового открытия.');
+    put(parent,'small','Показано движение цены за час после первого плана. Время касаний отсчитывается от начала наблюдения.');
   }
   function render(container,view,plan,feed){
     container.replaceChildren();

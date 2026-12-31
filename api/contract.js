@@ -39,8 +39,10 @@ function cents(value){
 }
 async function minuteHistory(query,res,now){
   const {symbol,from,minutes,at:cursor}=query,M=60000,replay=cursor!==undefined;
+  const latest=query.latest==='1';
   if(symbol!=='ETHUSDT'||minutes!=='1'||!stamp(from)||+from%(60*M)||
-     Object.keys(query).some(k=>!['symbol','from','minutes','at'].includes(k))||
+     Object.keys(query).some(k=>!['symbol','from','minutes',latest?'latest':'at'].includes(k))||
+     (latest&&replay)||
      (replay&&(!stamp(cursor)||+cursor%M||+cursor>now)))return res.status(400).end();
   const t=+from,at=replay?+cursor:now-now%M,count=(at-t)/M;
   if(count<0||count>420||(!replay&&count===420))return res.status(400).end();
@@ -54,22 +56,37 @@ async function minuteHistory(query,res,now){
     ]);
     if(tick!==.01||!Array.isArray(rows)||rows.length!==limit)throw Error();
     const bars=[],timestamps=[];
-    let open=null;
+    let open=null,active=null;
     for(let i=0;i<limit;i++){
       const row=rows[i],time=t+i*M;
       if(!Array.isArray(row)||row[0]!==time)throw Error();
       const o=cents(row[1]);
-      // Reading even the close time or a wick of this row can leak future data.
-      if(i===count){open=o;break}
+      // Only the explicit live quote mode may read beyond the last opening.
+      if(i===count){
+        open=o;
+        if(!latest)break;
+      }
       if(row[6]!==time+M-1)throw Error();
       const h=cents(row[2]),l=cents(row[3]),c=cents(row[4]);
       if(h<Math.max(o,c)||l>Math.min(o,c))throw Error();
-      bars.push([o,h,l,c]);timestamps.push(time);
+      if(i===count)active=[o,h,l,c];
+      else {bars.push([o,h,l,c]);timestamps.push(time)}
     }
+    // Keep the developing candle outside the closed prefix. Its scheduled
+    // end time is not the time of the latest trade.
+    const quote=latest?await get('v2/ticker/price?symbol='+symbol,signal):null;
     const served=Date.now();
     if(served<now||(!replay&&served>=at+M))throw Error();
+    if(latest){
+      if(quote.symbol!==symbol||!Number.isSafeInteger(quote.time)||quote.time<at||
+         quote.time>=at+M||quote.time-served>5000||served-quote.time>=M)throw Error();
+      const price=cents(quote.price);
+      active[1]=Math.max(active[1],price);
+      active[2]=Math.min(active[2],price);
+      active[3]=price;
+    }
     return res.status(200).json({symbol,market:'USD-M',interval:'1m',t,at,
-      asOf:replay?at:served,served,bars,timestamps,open});
+      asOf:replay?at:served,served,bars,timestamps,open,...(latest?{active,quoteAt:quote.time}:{})});
   }catch(e){
     return res.status([418,429].includes(e?.status)?503:502).json({error:'Нет минутных данных Binance USD-M.'});
   }

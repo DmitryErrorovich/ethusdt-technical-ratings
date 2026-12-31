@@ -20,9 +20,11 @@ function createEntryCheck(){
   const button=get('Toggle'),trail=get('Trail');
   let active=false,point=null,key=null,full=false,selection=null,request=null,cache=null,timer,pending;
   // Keep the 15m plan independent of the optional detail and its network.
-  let facts;
+  let facts,renew;
+  try {renew=globalThis.EntryRenew?.create(get,()=>point)} catch {}
   try {facts=globalThis.EntryFacts?.create(get,()=>load(true))} catch {}
   function clearFacts(){
+    try {renew?.clear()} catch {}
     try {facts?.clear()} catch {}
   }
   const cells=Array.from({length:N-1},(_,index)=>{
@@ -37,7 +39,7 @@ function createEntryCheck(){
     const time=i=>at(t+i*Q);
     const open=step>0&&!end,remaining=t+N*Q-s.at;
     const asOf=live?'Котировка '+at(s.at):'Снимок '+time(step);
-    text('Source',(full?'Отдельная история 6 ч · ':'')+(d>0?'Лонг':'Шорт')+' · сигнал Spot '+date(t)+' · ETHUSDT USD-M · '+asOf);
+    text('Source',(full?'Отдельная история 6 ч · ':'')+(d>0?'Лонг':'Шорт')+' · сигнал Spot '+date(t)+' · ETHUSDT USD-M'+(end?'':' · '+asOf));
     hide('Metrics',!open);hide('Notice',true);hide('Center',!r);
     hide('Latest',!selected);hide('Net',!open);hide('Band',!open);
     const head=(mood,title,reason)=>{
@@ -49,8 +51,8 @@ function createEntryCheck(){
       const when=end.how==='gap'?'на открытии '+time(end.i):
         end.how==='live'?'в текущей свече с '+time(end.i):
         end.how==='bar'?time(end.i)+'–'+time(end.i+1):time(N);
-      head('end','Входить поздно · план завершён',what+' · '+when+'. '+
-        (end.both?'Порядок касаний неизвестен. ':'')+'Возврат цены не возобновляет этот план.');
+      head('end','Первый план завершён · '+what.toLowerCase(),when+'. '+
+        (end.both?'Порядок касаний неизвестен. ':'')+'Уровни и проверки ниже относятся к первому плану.');
     }else if(!step){
       head('wait','Первая проверка в '+time(1),'Сигнал получен. Ждём открытия следующей свечи 15 мин. Цена в момент сигнала — '+px(C)+' USDT.');
     }else{
@@ -138,7 +140,11 @@ function createEntryCheck(){
       paint(state,selected);
       try {
         facts?.show(feed,state,!selected&&!full&&point.current,!!point.closed&&!selected);
-      } catch {clearFacts()}
+      } catch {try {facts?.clear()} catch {}}
+      try {
+        if(!selected&&!full&&point.current&&!point.closed&&state.end)renew?.show(feed,state);
+        else renew?.clear();
+      } catch {try {renew?.clear()} catch {}}
     }catch{
       cache=null;selection=null;message('Нет непрерывной истории 15 мин USD-M от сигнала. Оценка скрыта.',true);
     }
@@ -201,6 +207,7 @@ function createEntryCheck(){
     const scrub=active&&id!==key&&point?.start===p.start&&!p.current;
     if(id!==key){cancel();full=false;selection=null;key=id}
     point=p;hide('Check',false);
+    try {renew?.wake()} catch {}
     if(scrub){
       hide('Replay',true);message('Загружаем свечи USD-M…');
       pending=setTimeout(()=>load(),150);

@@ -1,14 +1,18 @@
 const fs = require('node:fs');
 const read = name => fs.readFileSync(__dirname+'/'+name, 'utf8');
 const lab=read('lab-model.js').replace('/* LAB_MODEL */null',()=>read('lab-v28.json').trim());
+// The reference-plan add-on runs only after the user opts in. Do not bundle the research desk or predictors.
+const observations=[
+  'engine.js','retest08.js','minute09.js','opportunity10.js','after11.js','site/observe.js','site/bridge08.js'
+].map(name=>read('entry-observe/'+name)).concat(read('entry-facts-view.js'),read('entry-facts.js')).join('\n;\n');
 const html=read('view.html')
-  .replace('/* SITUATION_CSS */',()=>read('situation.css')+'\n'+read('entry-live.css')+'\n'+read('entry-check.css'))
+  .replace('/* SITUATION_CSS */',()=>read('situation.css')+'\n'+read('entry-live.css')+'\n'+read('entry-check.css')+'\n'+read('entry-facts.css'))
   .replace('<!-- SITUATION -->',()=>read('situation.html'))
-  .replace('<!-- ENTRY_CHECK -->',()=>read('entry-check.html'))
+  .replace('<!-- ENTRY_CHECK -->',()=>read('entry-check.html').replace('<!-- ENTRY_FACTS -->',()=>read('entry-facts.html')))
   .replace('<!-- ENTRY_LIVE -->',()=>read('entry-live.html'))
   .replace('/* LAB_CSS */',()=>read('lab.css'))
   .replace('<!-- LAB_PANEL -->',()=>read('lab.html'))
-  .replace('/* CORE */',()=>read('core.js')).replace('/* APP */',()=>lab+'\n'+read('lab-ui.js')+'\n'+read('trend.js')+'\n'+read('triangles.js')+'\n'+read('levels.js')+'\n'+read('links.js')+'\n'+read('entry-stats.js')+'\n'+read('review-data.js')+'\n'+read('review-ui.js')+'\n'+read('touch-data.js')+'\n'+read('signal-now.js')+'\n'+read('signal-now-ui.js')+'\n'+read('touch-ui.js')+'\n'+read('situation.js')+'\n'+read('situation-path.js')+'\n'+read('situation-pin.js')+'\n'+read('situation-minute.js')+'\n'+read('situation-route.js')+'\n'+read('situation-brief.js')+'\n'+read('entry.js')+'\n'+read('entry-plan.js')+'\n'+read('entry-path.js')+'\n'+read('entry-live.js')+'\n'+read('entry-check.js')+'\n'+read('entry-check-ui.js')+'\n'+read('situation-ui.js')+'\n'+read('app.js'));
+  .replace('/* CORE */',()=>read('core.js')).replace('/* APP */',()=>lab+'\n'+read('lab-ui.js')+'\n'+read('trend.js')+'\n'+read('triangles.js')+'\n'+read('levels.js')+'\n'+read('links.js')+'\n'+read('entry-stats.js')+'\n'+read('review-data.js')+'\n'+read('review-ui.js')+'\n'+read('touch-data.js')+'\n'+read('signal-now.js')+'\n'+read('signal-now-ui.js')+'\n'+read('touch-ui.js')+'\n'+read('situation.js')+'\n'+read('situation-path.js')+'\n'+read('situation-pin.js')+'\n'+read('situation-minute.js')+'\n'+read('situation-route.js')+'\n'+read('situation-brief.js')+'\n'+read('entry.js')+'\n'+read('entry-plan.js')+'\n'+read('entry-path.js')+'\n'+read('entry-live.js')+'\n'+read('entry-check.js')+'\n'+';'+observations+'\n;\n'+read('entry-check-ui.js')+'\n'+read('situation-ui.js')+'\n'+read('app.js'));
 fs.writeFileSync(__dirname+'/ETHUSDT.html',html);
 if(process.argv.includes('--web')){
   const out=__dirname+'/dist';

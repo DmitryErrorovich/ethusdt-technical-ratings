@@ -19,6 +19,12 @@ function createEntryCheck(){
   const event=x=>x.fair?(x.near?'есть 1 к 1, стоп близко':'есть 1 к 1'):'ниже 1 к 1';
   const button=get('Toggle'),trail=get('Trail');
   let active=false,point=null,key=null,full=false,selection=null,request=null,cache=null,timer,pending;
+  // Keep the 15m plan independent of the optional detail and its network.
+  let facts;
+  try {facts=globalThis.EntryFacts?.create(get,()=>load(true))} catch {}
+  function clearFacts(){
+    try {facts?.clear()} catch {}
+  }
   const cells=Array.from({length:N-1},(_,index)=>{
     const node=document.createElement('button');
     node.type='button';
@@ -110,10 +116,12 @@ function createEntryCheck(){
   }
 
   function cancel(){
+    clearFacts();
     clearTimeout(timer);clearTimeout(pending);pending=null;
     request?.abort();request=null;cache=null;
   }
   function message(value,retry=false){
+    clearFacts();
     hide('Data',true);text('Message',value);hide('Message',false);hide('Retry',!retry);
     text('Source',point?'Сигнал Spot '+date(point.start)+' · ETHUSDT USD-M':'');
   }
@@ -125,7 +133,12 @@ function createEntryCheck(){
       // Rewind the same snapshot with a strict cutoff, including its last opening only.
       const at=selected?raw.t+selection*Q:raw.at;
       const price=selected?raw.b.find(b=>b.t===at)?.o:raw.price;
-      paint(evaluate({...raw,at,price,live:!selected&&raw.live}),selected);
+      const feed={...raw,at,price,live:!selected&&raw.live};
+      const state=evaluate(feed);
+      paint(state,selected);
+      try {
+        facts?.show(feed,state,!selected&&!full&&point.current,!!point.closed&&!selected);
+      } catch {clearFacts()}
     }catch{
       cache=null;selection=null;message('Нет непрерывной истории 15 мин USD-M от сигнала. Оценка скрыта.',true);
     }

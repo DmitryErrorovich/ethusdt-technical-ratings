@@ -1,0 +1,18 @@
+<div id="eaObservations">
+  <div class="eaFactModes" role="group" aria-label="Дополнительные наблюдения USD-M">
+    <label><input id="eaRepeat08" type="checkbox" autocomplete="off" aria-controls="eaLine08">Повторный подход · 15 мин</label>
+    <label><input id="eaMinute13" type="checkbox" autocomplete="off" aria-controls="eaMinuteBody">Детали и час после плана · 1 мин</label>
+  </div>
+  <div id="eaLine08" role="status" hidden></div>
+  <div id="eaMinuteBody" hidden>
+    <div id="eaMinuteStatus" role="status"></div>
+    <div id="eaMinuteNav" hidden>
+      <button type="button" id="eaPrevMinute" aria-label="На минуту назад">−1 мин</button>
+      <input id="eaMinuteCursor" type="range" min="0" max="0" step="1" aria-label="Минуты от начала сигнала">
+      <button type="button" id="eaNextMinute" aria-label="На минуту вперёд">+1 мин</button>
+    </div>
+    <div id="eaMinuteFacts"></div>
+    <button id="eaMinuteRetry" type="button" hidden>Повторить запрос минут</button>
+    <button id="eaMinuteHour" type="button" hidden>Показать час после плана</button>
+  </div>
+</div>

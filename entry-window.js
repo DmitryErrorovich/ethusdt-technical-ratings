@@ -5,7 +5,9 @@
   const M=60000,enabled={'15m':true,'4h':true};
   const frames={'15m':'15 мин','1h':'1 ч','4h':'4 ч'};
   const outcome={tp:'цель достигнута',sl:'сработал стоп',time:'срок истёк',both:'цель и стоп в одной минуте'};
-  const number=x=>x.toLocaleString('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2});
+  // A small live change must not look like a flat quote or a signed zero.
+  const number=x=>x.toLocaleString('ru-RU',x!==0&&Math.abs(x)<.005?
+    {maximumSignificantDigits:2}:{minimumFractionDigits:2,maximumFractionDigits:2});
   const price=x=>number(x/100);
   const signed=x=>(x>0?'+':'')+number(x);
   const stamp=t=>new Date(t).toLocaleDateString('ru-RU',{day:'2-digit',month:'2-digit'})+' '+

@@ -113,3 +113,14 @@ test('all controller elements exist exactly once in the shared template',()=>{
     assert.equal(html.split('id="ea'+m[1]+'"').length,2,m[1]);
   }
 });
+test('a change of two cents in either direction is distinct from a flat quote',async()=>{
+  const {get,update,press,send,fire,setTime}=fixture();
+  update();press('Toggle');await tick();await send(0);
+  assert.match(get('Delta').textContent,/· 0,00%/);
+  setTime(t+2*M+18000);fire(15000);await tick();
+  await send(1,undefined,[200000,200000,199998,199998]);
+  assert.match(get('Delta').textContent,/-0,001%/);
+  setTime(t+2*M+33000);fire(15000);await tick();
+  await send(2,undefined,[200000,200002,199998,200002]);
+  assert.match(get('Delta').textContent,/\+0,001%/);
+});

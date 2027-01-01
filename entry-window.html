@@ -1,0 +1,53 @@
+<div id="eaModes" hidden role="group" aria-label="Шаг проверки плана 1 ч">
+  <button type="button" id="eaStandard" aria-controls="eaHourly" aria-pressed="true">План · 15 мин</button>
+  <button type="button" id="eaMinute" aria-controls="eaWindow" aria-pressed="false">Цена · 1 мин</button>
+</div>
+<section id="eaWindow" hidden aria-label="Минутная оценка цены">
+  <div class="siHeading">
+    <small id="eaOrigin"></small>
+    <button type="button" id="eaWhole" hidden>Весь первый план</button>
+  </div>
+  <div id="eaWaiting" role="status" hidden></div>
+  <button type="button" id="eaTry" hidden>Повторить запрос</button>
+  <div id="eaRead" hidden>
+    <div id="eaPast" hidden>
+      <strong id="eaOriginal"></strong>
+      <details>
+        <summary id="eaArchiveLabel"></summary>
+        <div id="eaArchive"></div>
+      </details>
+    </div>
+    <div id="eaCard">
+      <div class="siHeading"><strong id="eaHeadline"></strong><small id="eaClock"></small></div>
+      <div id="eaReason"></div>
+      <div class="eaMetrics" id="eaMoney">
+        <div><small>Цена USD-M</small><b id="eaQuote"></b></div>
+        <div><small>К цели, чистыми</small><b id="eaGain"></b></div>
+        <div><small>Риск до стопа</small><b id="eaRisk"></b></div>
+        <div><small>Прибыль / риск</small><b id="eaRR"></b></div>
+      </div>
+      <small id="eaDeadline"></small>
+    </div>
+    <div class="siHeading"><strong id="eaCycle"></strong><small id="eaStart"></small></div>
+    <div id="eaRuler" aria-hidden="true"><i id="eaTargetLimit"></i><b id="eaCurrentMark"></b></div>
+    <div class="siHeading" id="eaLevels"><span id="eaLow"></span><span id="eaHigh"></span></div>
+    <small id="eaThreshold"></small>
+    <div id="eaCompare" hidden>
+      <div class="siHeading"><strong>С момента просмотра</strong><button type="button" id="eaRemember">Обновить снимок</button></div>
+      <div id="eaDelta"></div>
+    </div>
+    <details id="eaVisits">
+      <summary id="eaVisitsLabel">История цены</summary>
+      <small id="eaTimes"></small>
+      <small id="eaCounts"></small>
+      <small>Касание внутри минуты известно только по диапазону. Визит начинается с первого минутного открытия в зоне 1 к 1 и длится до выхода из неё на открытии. Касание не гарантирует исполнение заявки.</small>
+    </details>
+    <details>
+      <summary>Как считается оценка</summary>
+      <small id="eaProfile"></small>
+      <small>Расчёт в USDT на 1 ETH. На входе и выходе учтены комиссия 0,05% и скольжение 0,02%. Финансирование не включено. Личная позиция и её расходы ведутся отдельно в «Цене и позиции».</small>
+      <small>При открытой карточке котировка проверяется примерно каждые 15 секунд. Белая точка показывает цену, зелёная черта — границу 1 к 1 после расходов. Близость стопа сравнивается с диапазоном последней полной четверти часа.</small>
+      <small>Пока тот же сигнал Spot активен, после цели, стопа или истечения срока создаётся новый расчёт от доступного минутного открытия. При касании внутри минуты ждём следующего открытия. Если одна минута задела обе границы и порядок неизвестен, в этом режиме повторы приостанавливаются. Завершённые планы восстанавливаются по истории цен. Оценка цены не прогнозирует направление и не открывает сделок.</small>
+    </details>
+  </div>
+</section>

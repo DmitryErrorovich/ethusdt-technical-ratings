@@ -222,5 +222,7 @@ function createEntryCheck(){
   get('Latest').onclick=()=>{selection=null;if(cache)show()};
   get('Replay').onclick=()=>{cancel();full=!full;selection=null;load()};
   get('Retry').onclick=()=>load(true);
+  // The multi-interval controller calls the original hourly view only when open.
+  if(globalThis.EntryWindow)return globalThis.EntryWindow.create({update,pause,activate(){active=true}});
   return {update,pause};
 }

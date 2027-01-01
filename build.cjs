@@ -4,11 +4,12 @@ const lab=read('lab-model.js').replace('/* LAB_MODEL */null',()=>read('lab-v28.j
 // The reference-plan add-on runs only after the user opts in. Do not bundle the research desk or predictors.
 const observations=[
   'engine.js','retest08.js','minute09.js','opportunity10.js','after11.js','site/observe.js','site/bridge08.js'
-].map(name=>read('entry-observe/'+name)).concat(read('entry-renew.js'),read('entry-repeat-history.js'),read('entry-facts-view.js'),read('entry-facts.js')).join('\n;\n');
+].map(name=>read('entry-observe/'+name)).concat(read('entry-renew.js'),read('entry-repeat-history.js'),read('entry-facts-view.js'),read('entry-facts.js'),
+  read('entry-series.js'),read('entry-profile.js'),read('entry-window.js')).join('\n;\n');
 const html=read('view.html')
-  .replace('/* SITUATION_CSS */',()=>read('situation.css')+'\n'+read('entry-live.css')+'\n'+read('entry-check.css')+'\n'+read('entry-facts.css'))
+  .replace('/* SITUATION_CSS */',()=>read('situation.css')+'\n'+read('entry-live.css')+'\n'+read('entry-check.css')+'\n'+read('entry-facts.css')+'\n'+read('entry-window.css'))
   .replace('<!-- SITUATION -->',()=>read('situation.html'))
-  .replace('<!-- ENTRY_CHECK -->',()=>read('entry-check.html').replace('<!-- ENTRY_FACTS -->',()=>read('entry-facts.html')))
+  .replace('<!-- ENTRY_CHECK -->',()=>read('entry-check.html').replace('<!-- ENTRY_WINDOW -->',()=>read('entry-window.html')).replace('<!-- ENTRY_FACTS -->',()=>read('entry-facts.html')))
   .replace('<!-- ENTRY_LIVE -->',()=>read('entry-live.html'))
   .replace('/* LAB_CSS */',()=>read('lab.css'))
   .replace('<!-- LAB_PANEL -->',()=>read('lab.html'))

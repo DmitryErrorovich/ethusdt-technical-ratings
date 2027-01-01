@@ -151,9 +151,11 @@
       if(!fresh()){stop();message('Ждём обновления сигнала Spot. Оценка приостановлена.');return}
       if(!ready||Date.now()>=validUntil)message('Проверяем минутные цены USD-M…');
       const req=job=new AbortController();
-      const timeout=setTimeout(()=>req.abort(),20000);
+      const timeout=setTimeout(()=>req.abort(),tf==='4h'?60000:20000);
       try{
-        const data=await root.EntrySeries.load(ctx,req.signal);
+        const data=await root.EntrySeries.load(ctx,req.signal,(done,count)=>{
+          if(job===req&&!ready&&count>4)text('Waiting','Проверяем историю USD-M · '+done+' из '+count+' отрезков по 6 ч');
+        });
         if(job!==req)return;
         if(req.signal.aborted||document.hidden||!fresh())throw Error();
         validUntil=live()?Math.min(data.at+M,data.quoteAt+M):Infinity;
@@ -194,7 +196,7 @@
       if(key!==id){
         const scrub=key&&ctx.t===t&&!current;
         stop();baseline=null;key=id;
-        ctx={t,cursor,pages:[],last:null};
+        ctx={t,tf,cursor,pages:[],last:null};
         message('Проверяем минутные цены USD-M…');
         if(scrub)debounce=setTimeout(()=>load(),150);
         else load();

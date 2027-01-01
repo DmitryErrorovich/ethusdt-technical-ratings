@@ -164,3 +164,26 @@ test('Browser export supports seven full days at a 45m offset, with immutable ca
   await assert.rejects(sandbox.EntrySeries.load(ctx),{code:'history-limit'});
   assert.equal(f.calls.length,29);
 });
+test('4h can span four weeks. Only completed blocks for this signal survive reopening',async t=>{
+  const f=mock(t),day=1440*M,make=()=>({...context(),tf:'4h'}),seen=[];
+  f.now=T+8*day+450*M+12000;
+  const first=await load(make(),null,(n,total)=>seen.push([n,total]));
+  assert.equal(first.bars.length,8*1440+450);
+  assert.deepEqual(seen.at(-1),[33,33]);
+  assert.equal(f.calls.length,34);assert.equal(f.peak,3);
+  f.calls.length=0;f.now+=M;
+  const next=await load(make());
+  assert.equal(next.bars.length,first.bars.length+1);
+  assert.equal(f.calls.length,1);assert.equal(f.calls[0].latest,'1');
+  f.calls.length=0;
+  const replay=await load({...make(),cursor:T+8*day});
+  assert.equal(replay.bars.length,8*1440);assert.equal(f.calls.length,0);
+  assert.deepEqual(replay.active,Array(4).fill(row(T+8*day)[0]));
+  const different=await load({...make(),t:T+4*60*M});
+  assert.equal(f.calls.length,33);assert.deepEqual(different.bars[0],row(T+4*60*M));
+  f.now=T+28*day+12000;
+  const edge=await load(make());
+  assert.equal(edge.bars.length,28*1440);
+  f.now+=M;
+  await assert.rejects(load(make()),{code:'history-limit'});
+});
